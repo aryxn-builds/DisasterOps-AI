@@ -1,6 +1,6 @@
 # Phase 1 architecture
 
-Phase 1 adds one offline execution path to the scenario contract established in Phase 0. Given a validated synthetic scenario, produce a deterministic nearest-reachable run, trace and export. No scenario schema change or external service is required. Full browser run controls remain part of the product UI phase.
+Phase 1 adds one offline execution path to the scenario contract established in Phase 0. Given a validated synthetic scenario, it produces a deterministic nearest-reachable run, trace and export. No scenario schema change or external service is required. Full browser run controls remain part of the product UI phase. See the [implemented modules](ARCHITECTURE.md#implemented-phase-1) and [measured baseline](BENCHMARK_REPORT.md#measured-in-phase-1).
 
 ```mermaid
 flowchart LR

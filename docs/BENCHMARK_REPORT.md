@@ -1,5 +1,21 @@
 # Simulator benchmark report
 
+## Measured in Phase 1
+
+Flood v1, schema 1, seed 42, 120-minute horizon; nearest-reachable baseline v1. One run produced the following synthetic outcomes:
+
+| Metric | Result |
+| --- | ---: |
+| Incidents served / total | 15 / 20 |
+| Demand served / eligible units | 29 / 37 |
+| Unserved incidents | 5, all facility capacity |
+| Simulated response delay, median / p90 among served | 14 / 63 minutes |
+| Interrupted assignments | 2 |
+
+Run `python -m disasterops.simulator run --output-dir artifacts/flood-v1` with a new destination. The artifacts are reproducible; the automated regression compares all four files byte-for-byte. The active suite passed 16 tests, including directed/parallel routes, event order, closures, team availability, capacity reduction, validation and existing-directory protection.
+
+Engine-only local timing on Python 3.14.4, NetworkX 3.6.1 and Windows AMD64: **1.98 ms median, 2.56 ms p95**, measured over 100 runs after 20 warm-ups with the fixture already loaded. Timing excludes file loading, exports and HTTP. This is a single-scenario baseline; OR-Tools and live-agent comparisons are pending.
+
 ## Measured in Phase 0
 
 Environment: Python 3.14.4, Windows AMD64. Fixture: bundled `flood-v1` schema v1, seed 42, 7,287 bytes in the measured checkout, 9 nodes, 19 edges, 20 incidents, 4 teams, 3 facilities and 7 disruption events.

@@ -16,6 +16,17 @@ The source of truth is [schema.py](../disasterops/simulator/schema.py). Generate
 
 IDs are unique within each collection. Unknown references and duplicate IDs have field-specific errors. Maxima are 200 nodes, 1,000 edges, 200 incidents, 100 teams, 100 facilities and 500 events. Every import has a raw 256 KiB limit. The seed and contents identify fixture inputs; validation never reserves resources or creates run records.
 
+## Implemented Phase 1 export contract
+
+| File | Contents |
+| --- | --- |
+| `scenario.json` | Normalized input under scenario schema version 1. |
+| `manifest.json` | Scenario ID, SHA-256 of canonical input JSON, seed, horizon, baseline strategy/version and routing dependency version. |
+| `results.json` | Summary, one served or unserved outcome per incident, and chronological timeline. |
+| `results.csv` | One row per incident. Missing numeric values are blank, and route edge IDs are pipe-separated. |
+
+An outcome identifies its incident, arrival minute, urgency and demand. Served records include team, facility, assignment/reach/completion times and routes. Unserved records include a reason. The result trace keeps interrupted attempts separate from completed assignments.
+
 ## Planned Neon PostgreSQL schema
 
 Use an isolated `simulator` schema on Neon. The Phase 0 simulator writes no database rows and has no Alembic revision. The legacy `0001_phase0` migration is for the historical SOS prototype.

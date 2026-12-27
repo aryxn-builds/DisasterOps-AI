@@ -7,7 +7,8 @@ DisasterOps AI is now a **local-first multi-agent disaster simulation research p
 - `python server.py` runs the simulator workbench on loopback. `python -m disasterops.simulator list|validate|schema` is the offline CLI.
 - `disasterops/simulator/schema.py` owns the version 1 synthetic scenario contract and cross-record validation. `fixtures/flood-v1.json` is the small benchmark fixture.
 - `disasterops/simulator/api.py` serves the bundled catalogue, scenario, JSON Schema and validation endpoint under `/api/v1/sim`.
-- Phase 0 has no run engine, model calls or simulator database migration. Phase 1 starts with the seeded event queue and a nearest reachable baseline. Industry and clinical claims are outside scope.
+- `python -m disasterops.simulator run --output-dir artifacts/flood-v1` runs the Phase 1 baseline. `engine.py` coordinates the simulated minute clock and nearest-reachable assignment, `routing.py` handles directed open roads and `exports.py` writes four deterministic artifacts to a new directory.
+- The seed and scenario hash are preserved in the manifest. The baseline uses fixed inputs and stable tie-breaking. Phase 2 adds optimization and its independent candidate validator using the same feasibility rules.
 
 ## Where to find decisions
 

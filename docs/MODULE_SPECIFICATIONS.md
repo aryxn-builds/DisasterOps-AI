@@ -3,8 +3,8 @@
 | Module | Status and responsibility |
 | --- | --- |
 | Scenario catalogue and validation | Implemented. Bundled selection, typed JSON, CLI and local HTTP checks. |
-| Event engine and routing | Planned. Deterministic clock, directed/open graph routes and explicit unreachable states. |
-| Allocation | Planned. Nearest reachable baseline, OR-Tools shared constraints, independent candidate verification and simulated state changes. |
+| Event engine and routing | Implemented in Phase 1. Deterministic clock, directed/open graph routes and explicit unreachable states. |
+| Allocation | Nearest-reachable baseline implemented. OR-Tools optimization and independent candidate verification are planned. |
 | Advisory agents | Planned. Incident intelligence, resource/route tools and bounded coordinator choices. |
 | Research workspace | Planned. Local run/replay, results and paired benchmarks, JSON/CSV exports and optional private host. |
 

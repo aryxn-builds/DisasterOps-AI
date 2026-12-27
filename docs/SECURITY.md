@@ -4,6 +4,7 @@
 
 - `server.py` binds to loopback. The Phase 0 application lists only packaged fixtures, has no configured outbound service and performs no database writes. IDs resolve through a fixed catalogue rather than caller-supplied filesystem paths.
 - HTTP validation permits JSON only and bounds raw input at 256 KiB. Typed checks reject malformed fields and missing references. Error detail retains paths and omits submitted values. The local CLI bounds files to the same size.
+- Local simulation only reads validated input. Exports create a new directory and four fixed filenames. Existing run directories are preserved and generated artifacts are excluded from Git.
 - The static workbench uses a restrictive content security policy. The simulator provides no public registration, messaging, SMS or hosted endpoint.
 
 ## Before hosted use

@@ -1,8 +1,8 @@
 # DisasterOps AI Simulator
 
-DisasterOps AI is a local-first multi-agent research simulator. The project will compare disaster resource allocation strategies against the same seeded incidents, road network, disruptions and resource constraints. Phase 0 delivers the offline scenario catalogue and validator.
+DisasterOps AI is a local-first multi-agent research simulator. It will compare disaster resource allocation strategies against the same seeded incidents, road network, disruptions and resource constraints. The offline catalogue, validator and Phase 1 nearest-reachable baseline are implemented.
 
-## Run Phase 0
+## Run the simulator
 
 Use Python 3.11 or newer. From the repository root in PowerShell:
 
@@ -12,12 +12,13 @@ python -m disasterops.simulator list
 python -m disasterops.simulator validate
 python -m disasterops.simulator validate path/to/scenario.json
 python -m disasterops.simulator schema
+python -m disasterops.simulator run --output-dir artifacts/flood-v1
 python server.py
 ```
 
-Open `http://127.0.0.1:8000` to inspect the bundled Flood v1 fixture, view the schema and open the validation API. The simulator entry point binds to loopback. After dependency installation, Phase 0 operates offline using local JSON. It needs no database configuration or model credentials.
+Open `http://127.0.0.1:8000` to inspect Flood v1, view the schema and open the validation API. Run simulations through the CLI. After dependency installation the simulator operates offline, using local JSON and no database or model credentials.
 
-The reference fixture has 20 incidents, 4 teams, 3 facilities, 9 nodes, 19 directed edges and 7 timed events. The event clock, routing, solver and agent run modes belong to later phases. See [Roadmap](docs/ROADMAP.md) for status and acceptance criteria.
+Flood v1 has 20 incidents, 4 teams, 3 facilities, 9 nodes, 19 directed edges and 7 timed events. A run creates `scenario.json`, `manifest.json`, `results.json` and `results.csv` in a new output directory. Pass a custom scenario file after `run` to test different inputs. See [Roadmap](docs/ROADMAP.md) for the solver, agents and browser workspace.
 
 ## For developers
 

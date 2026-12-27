@@ -12,14 +12,17 @@ flowchart LR
 
 [server.py](../server.py) boots the FastAPI simulator independently of the legacy backend. The CLI and API share Pydantic contracts and the bundled file loader. The API serves a static workbench and read-only catalogue, along with a non-persisting validation operation. Unknown IDs return 404. Imports do not trigger database connections, outbound HTTP or agent calls.
 
+## Implemented Phase 1
+
+The `run` CLI validates a scenario and calls the [domain engine](../disasterops/simulator/engine.py). The engine owns the minute clock, resource state and nearest-reachable policy. [Routing](../disasterops/simulator/routing.py) caches shortest paths for a snapshot of open directed edges. [Exports](../disasterops/simulator/exports.py) writes scenario, manifest, results JSON and incident CSV into a new directory.
+
 ## Planned boundaries
 
 See [Phase 1 architecture](PHASE_1_ARCHITECTURE.md) for the engine design and export interface.
 
 | Component | Responsibility |
 | --- | --- |
-| Simulation core | Freeze validated inputs, order timed events, retain simulated state and publish results. |
-| Route and allocation services | NetworkX open-edge paths, deterministic baseline, OR-Tools candidate solver and independent feasibility validator. |
+| Route and allocation services | Extend the Phase 1 routing and baseline with an OR-Tools candidate solver and independent feasibility validator. |
 | Agent graph | Read snapshots, return constrained advice, validate references and log selected provider and model. |
 | Presentation | Local browser workbench now. Next.js, TypeScript and three simulator views planned. |
 | Storage | Local JSON/CSV for portable experiments. Optional Neon for hosted versions and run results. |

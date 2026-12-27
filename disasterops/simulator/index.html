@@ -35,7 +35,9 @@
     <section aria-labelledby="validation">
       <h2 id="validation">Validate a scenario locally</h2>
       <pre><code>python -m disasterops.simulator validate path/to/scenario.json</code></pre>
-      <p>Phase 0 supports validation. The event engine and allocation strategies are planned for later phases.</p>
+      <h2>Run Flood v1</h2>
+      <pre><code>python -m disasterops.simulator run --output-dir artifacts/flood-v1</code></pre>
+      <p>The local runner models the flood timeline, assigns reachable teams and exports JSON and CSV results.</p>
     </section>
   </main>
 </body>

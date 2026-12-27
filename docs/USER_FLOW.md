@@ -7,6 +7,12 @@
 3. Copy the fixture to a new local file, edit it and run `python -m disasterops.simulator validate path/to/scenario.json`. The result is a summary or a field path and reason. The bundled file is untouched.
 4. Use the CLI when running without a browser. `list` shows fixtures and `schema` prints the versioned contract.
 
+## Phase 1: run and inspect a baseline
+
+1. Run `python -m disasterops.simulator run --output-dir artifacts/flood-v1`.
+2. Open `results.csv` for incident outcomes or `results.json` for the event timeline, interruptions and summary. Inspect `manifest.json` for reproducibility metadata.
+3. Copy and vary the scenario to test another closure or resource change. Pass the file to `run` and select a new output directory. Existing runs stay intact.
+
 ## Planned research workspace
 
 | View | Actions | Output |

@@ -4,6 +4,7 @@
 
 - Made the local-first research simulator the default application. Archived the complete legacy SOS worktree in Git and removed its runtime, migrations and dependencies from the simulator baseline.
 - Implemented Phase 0 scenario v1, offline CLI, prototype workbench, bounded HTTP validation and the bundled Flood v1 scenario.
+- Implemented the Phase 1 minute clock, directed routing, nearest-reachable assignments and capacity reservation. Added interruption/replanning traces, reproducible JSON/CSV exports, and the measured Flood v1 baseline.
 - Reorganized the active handover around simulator requirements, workflow, technical architecture, AI design, schema, security, evidence and phase gates.
 
 ## Historical SOS prototype
