@@ -1,2 +1,2 @@
--r requirements.txt
+-r requirements-legacy.txt
 pytest>=8,<10

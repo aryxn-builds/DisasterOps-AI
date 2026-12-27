@@ -1,6 +1,6 @@
-"""Compatibility entry point for the modular DisasterOps backend."""
+"""Loopback entry point for the DisasterOps research simulator."""
 
-from disasterops.main import create_app
+from disasterops.simulator.api import create_app
 
 app = create_app()
 

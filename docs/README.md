@@ -1,24 +1,16 @@
-# Documentation index
+# Simulator documentation index
 
-Start with [Project context](PROJECT_CONTEXT.md) and [Guardrails](GUARDRAILS.md), then read [Architecture](ARCHITECTURE.md), [System design](SYSTEM_DESIGN.md), [Roadmap](ROADMAP.md), and [Decisions](DECISIONS.md). Coding agents begin with [AGENTS.md](../AGENTS.md).
+Start with [Agent handover](../agent.md) and [Roadmap](ROADMAP.md). Status labels are **implemented**, **planned**, **verified**, or **unverified**. Give tests and checked-out code priority for implementation claims.
 
-| Owner | Subject |
+| Document | Purpose |
 | --- | --- |
-| [Project context](PROJECT_CONTEXT.md) | Identity, scope, baseline and evidence labels |
-| [Guardrails](GUARDRAILS.md) | Project-wide constraints |
-| [Architecture](ARCHITECTURE.md) | Current and target component structure |
-| [System design](SYSTEM_DESIGN.md) | Workflows and engineering trade-offs |
-| [Module specifications](MODULE_SPECIFICATIONS.md) | Five modules and their acceptance criteria |
-| [AI agent design](AI_AGENT_DESIGN.md) | Proposed agents, tool policy and evaluation |
-| [Data model](DATA_MODEL.md) | Current persistence and target relationships |
-| [API contracts](API_CONTRACTS.md) | HTTP contracts and proposed interfaces |
-| [Security](SECURITY.md) | Threats, controls and response |
-| [Requirements](REQUIREMENTS.md) | Stable requirements and acceptance checks |
-| [Roadmap](ROADMAP.md) | Implementation sequence and gates |
-| [Future phases](FUTURE_PHASES.md) | Long-term investigations |
-| [Decisions](DECISIONS.md) | Architectural decision history |
-| [Deployment](DEPLOYMENT.md), [Glossary](GLOSSARY.md) | Operational runbook and terminology |
+| [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md) | Research scope, dependencies and phase gates |
+| [Requirements](REQUIREMENTS.md), [System design](SYSTEM_DESIGN.md) and [User flow](USER_FLOW.md) | Acceptance criteria, workflows and UI behavior |
+| [Architecture](ARCHITECTURE.md) and [AI architecture](AI_ARCHITECTURE.md) | Components, trust boundaries, agents and fallbacks |
+| [Data schema](DATA_SCHEMA.md) and [API contracts](API_CONTRACTS.md) | Implemented file/API schema and proposed Neon model |
+| [Guardrails](GUARDRAILS.md), [Security](SECURITY.md) and [Deployment](DEPLOYMENT.md) | Synthetic-only operation, security and optional private hosting |
+| [Benchmark report](BENCHMARK_REPORT.md) and [Bug and technical report](BUG_AND_TECHNICAL_REPORT.md) | Actual evidence, measurement procedure and known findings |
+| [Decisions](DECISIONS.md), [Module specifications](MODULE_SPECIFICATIONS.md) and [Glossary](GLOSSARY.md) | Accepted tradeoffs and vocabulary |
+| [Product and UI specification](SIMULATOR_ROADMAP.md) and [Legacy archive](legacy/INDEX.md) | Original simulator design and historical SOS reference |
 
-Use the [README](../README.md) for onboarding, [Contributing](../CONTRIBUTING.md) for workflow, [Development guidelines](../DEVELOPMENT_GUIDELINES.md) for standards, and [Testing strategy](../TESTING_STRATEGY.md) for verification. [Audit](../AUDIT.md) and [original module notes](../MODULES.md) are historical evidence. [Changelog](../CHANGELOG.md) tracks changes.
-
-Record each fact in its owning document. Link to it from related pages. Code and runnable checks establish current behavior. When code and docs disagree, record the discrepancy and report the test evidence.
+Use [Testing strategy](../TESTING_STRATEGY.md), [Changelog](../CHANGELOG.md) and [Development guidelines](../DEVELOPMENT_GUIDELINES.md) throughout development. The handover owns the update checklist.

@@ -1,16 +1,23 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const openModal = id => $(id).classList.remove("hidden");
-const closeModal = id => $(id).classList.add("hidden");
+const openModal = id => $(id).showModal();
+const closeModal = id => $(id).close();
 const openLoginModal = () => openModal("modal-login");
 const openRegisterModal = () => openModal("modal-register");
 const openRescueLoginModal = () => openModal("modal-rescue-login");
-const toggleProfileDropdown = () => $("profileDropdown").classList.toggle("hidden");
+function setProfileDropdown(open) {
+  $("profileDropdown").classList.toggle("hidden", !open);
+  $("profileButton").setAttribute("aria-expanded", open);
+}
+const toggleProfileDropdown = () => setProfileDropdown($("profileDropdown").classList.contains("hidden"));
 
 let account = null;
 let pendingSOS = null;
+let pendingSOSPayload = null;
 let sendingSOS = false;
+let savingCheckin = false;
+let smsDraftVersion = 0;
 let motionHandler = null;
 let map = null;
 let markers = null;
@@ -19,7 +26,9 @@ let citizenOffset = 0;
 let queueVersion = 0;
 let citizenVersion = 0;
 const pageSize = 50;
+const citizenActionTimeout = 15000;
 const gatewayStorageKey = "disasterops_gateway_number";
+const sosRecoveryKey = "disasterops_pending_sos";
 
 const HOSPITALS = [
   { name: "AIIMS Trauma Center", state: "Delhi", region: "South Delhi", dist: "3.2 km", amb: 14, maxAmb: 16, beds: 48, icu: 12, food: 450, meds: 980 },
@@ -28,40 +37,73 @@ const HOSPITALS = [
   { name: "Medanta The Medicity", state: "Haryana", region: "Gurugram", dist: "16.4 km", amb: 15, maxAmb: 20, beds: 85, icu: 21, food: 900, meds: 2400 }
 ];
 
-async function api(path, method = "GET", body) {
-  const response = await fetch("/api/v1" + path, {
-    method,
-    cache: "no-store",
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (response.status === 204) return null;
-  const data = await response.json();
-  if (!response.ok) {
-    const error = new Error(data.detail || "Request failed");
-    error.status = response.status;
-    throw error;
+async function api(path, method = "GET", body, timeout) {
+  const controller = timeout ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+  try {
+    const response = await fetch("/api/v1" + path, {
+      method,
+      cache: "no-store",
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller?.signal,
+    });
+    if (response.status === 204) return null;
+    const data = await response.json();
+    if (!response.ok) {
+      const error = new Error(data.detail || "Request failed");
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
   }
-  return data;
 }
 
-function setSession(next) {
+function restoreSOSRecovery(citizen) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(sosRecoveryKey));
+    if (saved?.owner === citizen.username &&
+        typeof saved.request_id === "string" &&
+        /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(saved.request_id) &&
+        ["BUTTON", "SHAKE_DEVICE"].includes(saved.source)) {
+      return { request_id: saved.request_id, source: saved.source };
+    }
+  } catch {
+    // Browser storage is optional. Keep retries available in memory.
+  }
+  return null;
+}
+
+function saveSOSRecovery(draft, citizen) {
+  try {
+    if (draft) sessionStorage.setItem(sosRecoveryKey, JSON.stringify({ ...draft, owner: citizen.username }));
+    else sessionStorage.removeItem(sosRecoveryKey);
+  } catch {
+    // The network can still acknowledge a report when browser storage is unavailable.
+  }
+}
+
+function setSession(next, focusView = false) {
   account = next;
-  pendingSOS = null;
+  const citizen = account?.role === "citizen";
+  const staff = account?.role === "dispatcher" || account?.role === "responder";
+  pendingSOS = citizen ? restoreSOSRecovery(account) : null;
+  pendingSOSPayload = null;
+  updateSOSAction();
   queueOffset = citizenOffset = 0;
   if (motionHandler) window.removeEventListener("devicemotion", motionHandler);
   motionHandler = null;
   $("shakeButton").textContent = "Enable shake detection";
   markers?.clearLayers();
   for (const id of ["workQueue", "queuePages", "citizenReports", "citizenPages",
-                    "citizenNotice", "queueNotice", "navUsername", "menuUsername", "staffRole"]) {
+                    "citizenNotice", "checkinNotice", "queueNotice", "navUsername", "menuUsername", "staffRole"]) {
     $(id).textContent = "";
   }
-  closeModal("profileDropdown");
+  setProfileDropdown(false);
   clearSMSPanel();
 
-  const citizen = account?.role === "citizen";
-  const staff = account?.role === "dispatcher" || account?.role === "responder";
   for (const [id, visible] of [
     ["view-landing", !account], ["navPublicButtons", !account],
     ["view-citizen-dashboard", citizen], ["navCitizenTabs", citizen], ["navUserProfile", citizen],
@@ -70,10 +112,10 @@ function setSession(next) {
 
   if (citizen) {
     $("navUsername").textContent = $("menuUsername").textContent = "@" + account.username;
-    $("navUserInitial").textContent = account.username[0].toUpperCase();
     renderCheckin(account.safety_status, account.safety_updated_at);
     renderHospitals();
     switchCitizenTab("sos");
+    if (pendingSOS) showUnconfirmedSOS();
     refreshCitizenReports();
   } else if (staff) {
     $("staffRole").textContent = account.role + " · @" + account.username;
@@ -81,6 +123,7 @@ function setSession(next) {
     renderMap([]);
     refreshQueue();
   }
+  if (focusView) $(citizen ? "citizenHeading" : staff ? "workQueueTitle" : "landingHeading").focus();
 }
 
 function handleBrandClick() {
@@ -97,7 +140,7 @@ async function handleLogin(event, usernameId, passwordId, errorId, modalId) {
     await api("/auth/login", "POST", { username: $(usernameId).value, password: $(passwordId).value });
     const session = await api("/auth/me");
     closeModal(modalId);
-    setSession(session);
+    setSession(session, true);
   } catch (error) {
     $(errorId).textContent = error.message;
     $(errorId).classList.remove("hidden");
@@ -127,7 +170,7 @@ async function handleCitizenRegister(event) {
     const session = await api("/auth/me");
     event.target.reset();
     closeModal("modal-register");
-    setSession(session);
+    setSession(session, true);
   } catch (error) {
     if (created) {
       event.target.reset();
@@ -147,7 +190,8 @@ async function handleCitizenRegister(event) {
 async function handleLogout() {
   try {
     await api("/auth/logout", "POST");
-    setSession(null);
+    saveSOSRecovery(null);
+    setSession(null, true);
   } catch {
     alert("Sign-out could not be confirmed. Reconnect and try again.");
   }
@@ -165,8 +209,8 @@ function renderHospitals() {
   const grid = $("citizenHospitalGrid");
   grid.replaceChildren();
   for (const h of HOSPITALS) {
-    const card = dom("article", "", "p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1 text-xs");
-    card.append(dom("h3", h.name, "font-bold"),
+    const card = dom("article", "", "panel p-4 space-y-1 text-sm");
+    card.append(dom("h3", h.name, "font-semibold"),
       dom("p", h.dist + " · Beds " + h.beds + " · ICU " + h.icu + " · Ambulances " + h.amb + "/" + h.maxAmb),
       dom("p", "Food packs " + h.food + " · Medicine units " + h.meds));
     grid.append(card);
@@ -188,15 +232,20 @@ function getLocation() {
 }
 
 async function enableShake() {
-  if (account?.role !== "citizen" || !window.DeviceMotionEvent || motionHandler) return;
+  const active = account;
+  if (active?.role !== "citizen" || motionHandler) return;
+  if (!window.DeviceMotionEvent) {
+    $("citizenNotice").textContent = "Motion detection is unavailable in this browser.";
+    return;
+  }
   try {
     if (DeviceMotionEvent.requestPermission &&
         await DeviceMotionEvent.requestPermission() !== "granted") throw new Error();
   } catch {
-    $("citizenNotice").textContent = "Motion permission is unavailable.";
+    if (account === active) $("citizenNotice").textContent = "Motion permission is unavailable.";
     return;
   }
-  if (account?.role !== "citizen") return;
+  if (account !== active) return;
   let previous = null;
   let lastPrompt = 0;
   motionHandler = event => {
@@ -215,46 +264,107 @@ async function enableShake() {
 }
 
 function renderCheckin(status, updatedAt) {
-  $("statusTitle").textContent = status === "SAFE" ? "I am safe" : (status || "No check-in recorded");
+  const labels = { SAFE: "I am safe", NEEDS_HELP: "Needs help" };
+  $("statusTitle").textContent = labels[status] ?? "No check-in recorded";
   $("statusTimestamp").textContent = updatedAt ? new Date(updatedAt).toLocaleString() : "—";
+  $("statusTitle").classList.toggle("confirmed-text", status === "SAFE");
+}
+
+function updateSOSAction() {
+  $("sosActionTitle").textContent = pendingSOS ? "Check or retry SOS" : "Need help";
+  $("sosActionDetail").textContent = pendingSOS
+    ? "Recover the previous receipt or retry the same report."
+    : "Submit a report for review, with GPS if available.";
+}
+
+function showUnconfirmedSOS() {
+  $("citizenNotice").textContent = "SOS receipt is unconfirmed. Choose Check or retry SOS, or use the SMS option if configured.";
+}
+
+async function lookupSOSReceipt(requestId) {
+  try {
+    return await api("/citizen/sos/receipts/" + requestId, "GET", undefined, citizenActionTimeout);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+    return null;
+  }
+}
+
+function acknowledgeSOS(ack) {
+  if (ack?.status !== "acknowledged" || !ack.report_id) throw new Error("Missing acknowledgment");
+  pendingSOS = pendingSOSPayload = null;
+  saveSOSRecovery(null);
+  updateSOSAction();
+  $("citizenNotice").textContent = "SOS received by DisasterOps. Report " + ack.report_id;
+  citizenOffset = 0;
+  refreshCitizenReports();
 }
 
 async function handleCitizenStatusUpdate(status, source) {
   const active = account;
-  if (active?.role !== "citizen" || sendingSOS) return;
-  const notice = $("citizenNotice");
+  if (active?.role !== "citizen") return;
   if (status === "SAFE") {
+    if (savingCheckin) return;
+    savingCheckin = true;
+    const notice = $("checkinNotice");
+    const action = $("checkinAction");
+    action.setAttribute("aria-disabled", "true");
+    notice.textContent = "Saving safety check-in…";
     try {
-      const checkin = await api("/citizen/safety", "PUT", { status: "SAFE" });
+      const checkin = await api("/citizen/safety", "PUT", { status: "SAFE" }, citizenActionTimeout);
       if (account !== active) return;
       renderCheckin(checkin.status, checkin.updated_at);
       notice.textContent = "Safety check-in recorded.";
     } catch (error) {
       if (account === active) notice.textContent = "Check-in could not be confirmed. " + error.message;
+    } finally {
+      savingCheckin = false;
+      action.removeAttribute("aria-disabled");
     }
     return;
   }
+  if (sendingSOS) return;
+  const notice = $("citizenNotice");
   sendingSOS = true;
-  notice.textContent = pendingSOS ? "Retrying SOS…" : "Getting a GPS fix before sending SOS…";
+  $("sosAction").setAttribute("aria-disabled", "true");
   try {
-    if (!pendingSOS) {
+    if (pendingSOS && !pendingSOSPayload) {
+      notice.textContent = "Checking for the previous SOS receipt…";
+      const receipt = await lookupSOSReceipt(pendingSOS.request_id);
+      if (account !== active) return;
+      if (receipt) {
+        acknowledgeSOS(receipt);
+        return;
+      }
+    }
+    if (!pendingSOSPayload) {
+      notice.textContent = "Getting a GPS fix before sending SOS…";
       const location = await getLocation();
       if (account !== active) return;
-      pendingSOS = { request_id: crypto.randomUUID(), source, ...location };
+      pendingSOS ??= { request_id: crypto.randomUUID(), source };
+      saveSOSRecovery(pendingSOS, active);
+      pendingSOSPayload = { ...pendingSOS, ...location };
+      updateSOSAction();
     }
     notice.textContent = "Sending SOS…";
-    const ack = await api("/citizen/sos", "POST", pendingSOS);
-    if (account !== active) return;
-    if (ack.status !== "acknowledged" || !ack.report_id) throw new Error("Missing acknowledgment");
-    pendingSOS = null;
-    notice.textContent = "SOS received by DisasterOps. Report " + ack.report_id;
-    citizenOffset = 0;
-    refreshCitizenReports();
+    const payload = pendingSOSPayload;
+    let ack;
+    try {
+      ack = await api("/citizen/sos", "POST", payload, citizenActionTimeout);
+    } catch (error) {
+      if (error.status !== 409 || account !== active) throw error;
+      // A previous submission can commit after lookup but before this retry.
+      ack = await lookupSOSReceipt(payload.request_id);
+    }
+    if (account === active) acknowledgeSOS(ack);
   } catch {
-    if (account === active) notice.textContent =
-      "SOS receipt is unconfirmed. Tap NEED HELP to retry, or use the SMS option if configured.";
+    if (account === active) {
+      if (pendingSOS) showUnconfirmedSOS();
+      else notice.textContent = "SOS could not be prepared. Try again or use the SMS option if configured.";
+    }
   } finally {
     sendingSOS = false;
+    $("sosAction").removeAttribute("aria-disabled");
   }
 }
 
@@ -262,25 +372,27 @@ function clearSMSPanel() {
   $("smsLink").removeAttribute("href");
   $("smsLink").classList.add("hidden");
   $("smsNotice").textContent = "";
-  closeModal("smsPanel");
+  if ($("smsPanel").open) closeModal("smsPanel");
 }
 
-async function triggerOfflineSMSFallback(kind) {
+async function triggerOfflineSMSFallback() {
+  if ($("smsPanel").open) return;
   clearSMSPanel();
   openModal("smsPanel");
+  const version = ++smsDraftVersion;
   const notice = $("smsNotice");
-  const number = localStorage.getItem(gatewayStorageKey);
+  let number;
+  try { number = localStorage.getItem(gatewayStorageKey); } catch { /* Storage may be disabled. */ }
   if (!/^\+[1-9][0-9]{6,14}$/.test(number || "")) {
     notice.textContent = "The project SMS gateway number is unavailable.";
     return;
   }
   notice.textContent = "Getting your location…";
   const fix = await getLocation();
-  if ($("smsPanel").classList.contains("hidden")) return;
-  const prefix = kind === "LOC" ? "DISASTEROPS LOC" : "DISASTEROPS SOS";
+  if (!$("smsPanel").open || version !== smsDraftVersion) return;
   const coords = fix.latitude == null ? "" : " Lat: " + fix.latitude.toFixed(6) + " Lon: " + fix.longitude.toFixed(6);
   $("smsLink").href = "sms:" + number + (/(iPad|iPhone|iPod)/.test(navigator.userAgent) ? "&" : "?")
-    + "body=" + encodeURIComponent(prefix + coords);
+    + "body=" + encodeURIComponent("DISASTEROPS SOS" + coords);
   $("smsLink").classList.remove("hidden");
   notice.textContent = "SMS draft ready" + (coords ? " with location." : " without a GPS fix.")
     + " Open the SMS app and tap Send. DisasterOps has yet to acknowledge receipt.";
@@ -295,7 +407,7 @@ function dom(tag, text, className = "") {
 }
 
 function action(text, handler) {
-  const button = dom("button", text, "px-2.5 py-1.5 rounded bg-slate-700 text-white text-xs hover:bg-slate-600");
+  const button = dom("button", text, "button text-sm");
   button.type = "button";
   button.addEventListener("click", () => handler(button));
   return button;
@@ -308,7 +420,7 @@ function pages(target, offset, count, onPage) {
 }
 
 function reportCard(report, assignment) {
-  const card = dom("article", "", "p-3 rounded-lg bg-slate-800 space-y-1 text-sm break-words");
+  const card = dom("article", "", "panel p-4 space-y-1 text-sm break-words");
   card.append(dom("p", report.source + " · " + new Date(report.received_at).toLocaleString(), "font-bold"),
     dom("p", "Report " + report.id),
     dom("p", report.latitude == null ? "Location unavailable" : report.latitude + ", " + report.longitude),
@@ -394,7 +506,7 @@ function renderQueueCard(row, dispatcher) {
     }));
   }
   if (dispatcher && report.incident_id && !assignment) {
-    const username = dom("input", "", "input-box rounded px-2 text-xs");
+    const username = dom("input", "", "input-box text-sm max-w-full");
     username.placeholder = "Responder username";
     username.setAttribute("aria-label", "Responder username");
     controls.append(username, queueAction("Assign", async () => {
@@ -445,8 +557,13 @@ async function refreshQueue() {
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
-  for (const key of ["disasterops_session_role", "disasterops_active_citizen",
-                     "disasterops_map_markers_v2", "disasterops_last_fix"]) localStorage.removeItem(key);
+  $("smsPanel").addEventListener("close", () => {
+    if (!$("smsPanel").open) clearSMSPanel();
+  });
+  try {
+    for (const key of ["disasterops_session_role", "disasterops_active_citizen",
+                       "disasterops_map_markers_v2", "disasterops_last_fix"]) localStorage.removeItem(key);
+  } catch { /* Browser storage may be disabled. */ }
   if (location.hash === "#register") openRegisterModal();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   api("/config").then(data => {

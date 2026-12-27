@@ -1,5 +1,5 @@
 // The offline cache contains only the shared UI shell. Private requests use the network.
-const CACHE = "disasterops-phase0-v1";
+const CACHE = "disasterops-phase0-v2";
 const SHELL = ["/", "/app.js", "/styles.css"];
 
 self.addEventListener("install", event => {

@@ -129,6 +129,38 @@ def test_sos_persistence_idempotency_isolation_and_checkin(
     assert client.get(API + "/rescue/live-map").status_code == 404
 
 
+def test_sos_receipt_lookup_requires_citizen_ownership(client, engine):
+    request_id = str(uuid4())
+    path = API + "/citizen/sos/receipts/" + request_id
+    assert client.get(path).status_code == 401
+
+    register(client)
+    login(client, "citizen_1")
+    missing = client.get(path)
+    assert missing.status_code == 404
+    assert client.get(API + "/citizen/sos/receipts/invalid").status_code == 422
+    submitted = send_sos(client, request_id=request_id, latitude=28.6, longitude=77.2)
+    assert submitted.status_code == 201
+    receipt = client.get(path)
+    assert receipt.status_code == 200
+    assert receipt.json() == submitted.json()
+    assert receipt.headers["cache-control"] == "no-store"
+
+    register(client, "other_citizen")
+    login(client, "other_citizen")
+    other = client.get(path)
+    assert other.status_code == missing.status_code
+    assert other.json() == missing.json()
+    assert (
+        send_sos(client, request_id=request_id).json()["report_id"]
+        != receipt.json()["report_id"]
+    )
+
+    provision(engine, "dispatcher_1", "dispatcher")
+    login(client, "dispatcher_1")
+    assert client.get(path).status_code == 403
+
+
 def test_manual_assignment_requires_dispatcher_and_assigned_responder(client, engine):
     register(client)
     login(client, "citizen_1")

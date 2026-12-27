@@ -8,7 +8,14 @@ from ..db import DB
 from ..models import SOSReport
 from ..schemas import SOS, Safety
 from ..services.auth import Citizen
-from ..services.reports import get_workflow, record_sos, report_view, save_safety
+from ..services.reports import (
+    find_citizen_sos,
+    get_workflow,
+    receipt_view,
+    record_sos,
+    report_view,
+    save_safety,
+)
 
 router = APIRouter(prefix="/citizen", tags=["citizen"])
 
@@ -21,12 +28,15 @@ def update_safety(data: Safety, db: DB, citizen: Citizen):
 
 @router.post("/sos", status_code=201)
 def submit_sos(data: SOS, db: DB, citizen: Citizen):
-    report = record_sos(db, citizen, data)
-    return {
-        "status": "acknowledged",
-        "report_id": report.id,
-        "received_at": report.received_at,
-    }
+    return receipt_view(record_sos(db, citizen, data))
+
+
+@router.get("/sos/receipts/{request_id}")
+def get_sos_receipt(request_id: UUID, db: DB, citizen: Citizen):
+    report = find_citizen_sos(db, citizen, str(request_id))
+    if report is None:
+        raise HTTPException(404, "SOS receipt not found")
+    return receipt_view(report)
 
 
 @router.get("/sos")

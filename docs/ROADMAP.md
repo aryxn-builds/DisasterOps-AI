@@ -1,19 +1,15 @@
-# Implementation roadmap
+# Simulator roadmap
 
-Sequencing starts with the local foundation. These phases describe development gates, with no dates or completion percentages. The historical audit calls its foundation change Phase 0; here that work contributes evidence to phases 0–2 and the manual workflow portion of phase 8.
+This is the active implementation sequence for the local-first research simulator. See [scope, UI and stack decisions](SIMULATOR_ROADMAP.md). Keep the [historical SOS roadmap](legacy/ROADMAP.md) separate from simulator gates.
 
-| Phase | Objective, prerequisites and tasks | Deliverable, tests and definition of done | Risk and current status |
-| --- | --- | --- | --- |
-| 0 Audit and documentation | Inspect checked-out tree and map implementation, proposals and tests. | Source-backed docs and reproducible baseline; validate links, diagrams and traceability. | Historically conflated proposals and features. Audit and docs exist. |
-| 1 Secure backend | Require phase 0 baseline. Keep modular boundaries, secure sessions and migrations, review authorization gaps. | Repeatable clean DB and role/ownership tests; resolve staff scope and readiness criteria before staging. | Core implemented; lifecycle/abuse controls remain. |
-| 2 Reliable intake | Depends on 1. Verify browser, GPS loss, signed SMS, replay and independent check-ins. Add device failure/evidence handling. | Retry and concurrent webhook tests plus device/offline test matrix and honest status UX. | Core implemented; physical gateway and phone matrix unverified. |
-| 3 Verification and incidents | Depends on 2. Add evidence records, review state, incident links and explicit resolution. | Review queue retains all reports; regression tests for outages, duplicates and reviewer actions. | Manual incident creation exists, evidence workflow planned. |
-| 4 Routing | Depends on source/licensing decisions and phase 3 evidence boundaries. Import versioned graph, validate closures, calculate routes. | Route fixture tests for direction, closure, accuracy and unreachable states. | Leaflet report map exists; routing planned. |
-| 5 Hospital resources | Depends on 1 and scoped staff policy. Model facility suitability, freshness and reservation. | Concurrent inventory/reservation tests and stale-data exclusion. | Current data simulated. |
-| 6 Optimization | Depends on 3–5. Define objective, constraints, infeasibility and baselines. | Validated candidate plans with versioned inputs and reference fixtures; demonstrate no invalid allocations. | Planned; data quality and fairness risks. |
-| 7 Agent integration | Depends on safe contracts and deterministic baseline. Add bounded LangGraph workflows and typed tools. | Injection, outages and structured output tests; human review and deterministic fallback demonstrated. | Planned; grounding and model/provider variability risks. |
-| 8 Operations UX | Depends on relevant verified services. Add review evidence, hospital/admin UX, simulated missions and approved replanning. | Role-specific browser scenarios, accessibility and failure/reload behavior checked. | Manual assignment exists; lifecycle and roles expansion planned. |
-| 9 Evaluation | Depends on stable scenarios and solver/agent contracts. Run frozen comparative protocol. | Reproducible runs and metrics with limitations, workload, seeds and uncertainty. | No research results claimed; sampling bias risk. |
-| 10 Deployment and demo | Depends on scoped security, restore, evaluation and approval. Stage synthetic scenario and prepare runbooks. | Documented test environment, rollback and verified demo, with deployment review. | No checked-in Docker/CI or production verification. |
+| Phase | Status | Deliverable and exit criteria |
+| --- | --- | --- |
+| 0. Scope and fixtures | **Implemented** | Default loopback workbench, offline CLI, version 1 scenario schema, bundled Flood v1 and path-specific validation. Verify valid fixture and invalid edge, event, duplicate ID and horizon handling. Publish metric definitions. |
+| 1. Engine and baseline | Planned | Seeded event clock, directed routes, nearest eligible reachable team strategy and JSON/CSV exports. Demonstrate repeatability, closures, unavailable resources and unserved reasons. |
+| 2. Optimization | Planned | OR-Tools allocation and independent validator. Use the same constraints and inputs as baseline. Compare known small cases and expose infeasible and timeout results. |
+| 3. Multi-agent | Planned | Typed LangGraph graph, fixture adapter, optional local/cloud adapters and audit trace. Verify missing input, invalid IDs, bad outputs, stale references, timeout and fallback. |
+| 4. Product UI | Planned | Scenarios, Run and Results views; version editing, graph/timeline review and exports. Verify responsive keyboard and browser workflows. |
+| 5. Research package | Planned | Frozen paired experiments, run manifests, metrics, charts, failure cases and limits. Reproduce a selected fixture comparison. Distinguish live-model, fallback and fixture cohorts. |
+| 6. Optional private hosting | Planned | Vercel frontend, Render backend and Neon schema. Verify access controls, cold start and budget constraints. Local runner stays available for batches and outages. |
 
-Next gate: validate SOS retry and acknowledgment behavior on actual target phones and an isolated SMS gateway, while defining abuse-control and operator access requirements. See [Requirements](REQUIREMENTS.md), [Deployment](DEPLOYMENT.md), and [Future research](FUTURE_PHASES.md).
+**Next milestone:** run the bundled scenario through the event clock and nearest-reachable allocation. Verify the output with hand-checkable synthetic cases and record the first simulation metrics. Phase 0 validation timings are already defined separately in the [Benchmark report](BENCHMARK_REPORT.md).

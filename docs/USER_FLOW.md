@@ -1,0 +1,18 @@
+# User flow
+
+## Phase 0: inspect and validate
+
+1. Start `python server.py` and open `http://127.0.0.1:8000`.
+2. Choose **Open Flood v1** to see the synthetic fixture. Choose **View schema** for the JSON Schema or **OpenAPI contract** for the HTTP interface.
+3. Copy the fixture to a new local file, edit it and run `python -m disasterops.simulator validate path/to/scenario.json`. The result is a summary or a field path and reason. The bundled file is untouched.
+4. Use the CLI when running without a browser. `list` shows fixtures and `schema` prints the versioned contract.
+
+## Planned research workspace
+
+| View | Actions | Output |
+| --- | --- | --- |
+| Scenarios | Open a fixture, clone, import/edit and validate. | Frozen versions and precise field errors. |
+| Run | Choose strategies, seed and permitted agent mode. Run and replay events. | Timeline, graph, progress, affected incidents and failure states. |
+| Results | Compare strategies, inspect decision trace and download exports. | Coverage, delay, unserved reasons, solver status and reproducible artifacts. |
+
+Use a white/near-black interface with roughly 8% blue and 2% teal accents, 24 px desktop padding, 16 px mobile padding and 44 px primary targets. Expected keyboard navigation, focus restoration, text alternatives and real loading/error states are described in the [UI specification](SIMULATOR_ROADMAP.md). There is no citizen sign-up, OTP, GPS, messaging or SMS step in this workflow.

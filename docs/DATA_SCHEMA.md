@@ -1,0 +1,30 @@
+# Data schema
+
+## Implemented file and API contract
+
+The source of truth is [schema.py](../disasterops/simulator/schema.py). Generate the machine-readable contract with `python -m disasterops.simulator schema` or fetch `GET /api/v1/sim/schema`.
+
+| Record | Fields and semantics |
+| --- | --- |
+| Scenario | Version exactly 1, lowercase ID, short title, integer seed, 1–1440 minute horizon and six collections. |
+| Node | Unique ID and display-only x/y integers in 0–100. |
+| Edge | Unique ID, distinct known from/to nodes, positive travel minutes. Edges are directional. |
+| Incident | ID, known node, arrival within horizon, positive demand, urgency, required team capability and facility care level. |
+| Team | ID, known node, distinct capabilities and availability. |
+| Facility | ID, known node, distinct care levels and capacity in synthetic demand units. |
+| Event | Unique ID, minute within the horizon and a type-specific edge/team/facility reference. Road events set closure, team events set availability, and facility events set capacity. |
+
+IDs are unique within each collection. Unknown references and duplicate IDs have field-specific errors. Maxima are 200 nodes, 1,000 edges, 200 incidents, 100 teams, 100 facilities and 500 events. Every import has a raw 256 KiB limit. The seed and contents identify fixture inputs; validation never reserves resources or creates run records.
+
+## Planned Neon PostgreSQL schema
+
+Use an isolated `simulator` schema on Neon. The Phase 0 simulator writes no database rows and has no Alembic revision. The legacy `0001_phase0` migration is for the historical SOS prototype.
+
+| Planned table | Keys and relevant columns |
+| --- | --- |
+| `simulator.scenarios` | PK `id UUID`, unique `slug TEXT`, `title TEXT`, `created_at TIMESTAMPTZ`. |
+| `simulator.scenario_versions` | PK `id UUID`, FK `scenario_id`, `revision INT`, `schema_version INT`, `scenario_hash TEXT`, bounded `payload JSONB`, `created_at`; unique `(scenario_id, revision)`. |
+| `simulator.comparisons` | PK `id UUID`, FK `scenario_version_id`, unique `idempotency_key`, `request_hash`, `seed`, `status`, `started_at`, `finished_at`, `failure_code`. |
+| `simulator.strategy_runs` | PK `id UUID`, FK `comparison_id`, `strategy`, `status`, bounded `result JSONB`, `metrics JSONB`, `manifest JSONB`; unique `(comparison_id, strategy)`. |
+
+Before migration, freeze state transitions and data bounds, implement foreign keys and status checks, and verify concurrent idempotency and retention. Keep large experiment artifacts in local exports. Use pooled TLS at runtime and a separate direct migration credential. See [Architecture](ARCHITECTURE.md) and [Deployment](DEPLOYMENT.md).

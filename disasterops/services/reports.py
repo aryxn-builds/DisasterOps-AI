@@ -27,13 +27,21 @@ def save_safety(db: Session, citizen: Account, status: str) -> CitizenSafety:
     return checkin
 
 
+def find_citizen_sos(
+    db: Session, citizen: Account, request_id: str
+) -> SOSReport | None:
+    return db.scalar(
+        select(SOSReport).where(
+            SOSReport.account_id == citizen.id,
+            SOSReport.client_request_id == request_id,
+        )
+    )
+
+
 def record_sos(db: Session, citizen: Account, request: SOS) -> SOSReport:
     key = str(request.request_id)
     fields = request.model_dump(exclude={"request_id"})
-    lookup = select(SOSReport).where(
-        SOSReport.account_id == citizen.id, SOSReport.client_request_id == key
-    )
-    report = db.scalar(lookup)
+    report = find_citizen_sos(db, citizen, key)
     if not report:
         report = SOSReport(
             account_id=citizen.id, client_request_id=key, phone=citizen.phone, **fields
@@ -44,12 +52,20 @@ def record_sos(db: Session, citizen: Account, request: SOS) -> SOSReport:
             return report
         except IntegrityError:
             db.rollback()
-            report = db.scalar(lookup)
+            report = find_citizen_sos(db, citizen, key)
             if report is None:
                 raise
     if any(getattr(report, key) != value for key, value in fields.items()):
         raise HTTPException(409, "Request ID already used with different report data")
     return report
+
+
+def receipt_view(report: SOSReport) -> dict:
+    return {
+        "status": "acknowledged",
+        "report_id": report.id,
+        "received_at": report.received_at,
+    }
 
 
 def report_view(report: SOSReport, *, include_contact: bool = False) -> dict:

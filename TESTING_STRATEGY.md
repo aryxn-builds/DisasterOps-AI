@@ -1,32 +1,21 @@
-# Testing and evaluation strategy
+# Simulator testing strategy
 
-Separate feature validation from research experiments. The suite in [tests/test_workflows.py](tests/test_workflows.py) covers password hashing and sessions, denied role and object access, receipt/retry/check-in semantics, manual assignment ownership, webhook validity and replay, consent-link isolation and expiry, and storage failure without acknowledgment.
+## Phase 0 checks
 
-## Current checks
+From the repository root:
 
-Run `python -m pytest -q` for the SQLite-backed API suite. Set `TEST_DATABASE_URL` to an isolated PostgreSQL database for migration parity and concurrent replay checks. The [fixture](tests/conftest.py) creates and removes a unique test schema. Run `node --check app.js` and `node --check sw.js` for script syntax. Browser, physical SMS and deployment tests require a suitable environment; report them individually with evidence. No evaluation dataset or completed experimental comparison is checked in.
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest -q tests/test_simulator.py
+python -m disasterops.simulator validate
+python -m disasterops.simulator schema
+python -m ruff check disasterops/simulator tests/test_simulator.py server.py
+```
 
-## Planned test layers
+The simulator tests exercise default startup with deliberately invalid database configuration, fixture discovery, the generated schema, strict type handling, bad references, duplicate IDs, horizon bounds, malformed and oversized inputs, redaction, CLI errors and absence of legacy routes. The Phase 0 Chromium smoke check confirmed keyboard navigation, no horizontal overflow at 320 px and local-only resources. Start `python server.py` for a loopback smoke check. Results and measured input validation costs belong in the [Benchmark report](docs/BENCHMARK_REPORT.md).
 
-| Layer | Check |
-| --- | --- |
-| Unit | Coordinate and role validation, parser boundaries, TTL, stale rules and deterministic ranking. |
-| API and security | Invalid schemas, unauthenticated and cross-role calls, ID guessing, origin checks, auth expiry, signature/replay, rate-limit and log redaction. |
-| Persistence | Migration from empty and representative prior versions, rollback/restore, competing writes and scoped constraints on PostgreSQL. |
-| SOS and deduplication | Missing GPS, uncertain POST then retry, malformed/stale SMS, events arriving concurrently, many reports about one incident without dropping original reports. |
-| Routing and replanning | Direction, closures, unreachable routes, version changes, only affected candidate plans recalculated, approved actions protected. |
-| Optimization | Infeasible demand, hard capacity/time constraints, suitability, deterministic fixture comparisons and adversarial boundary values. |
-| Agents | Schema failures, injected instructions, forbidden tools, missing data, stale values, unsupported numeric claims and deterministic/manual fallback. |
-| End-to-end simulation | Synthetic citizen, dispatcher, responder and hospital actors through outages and replanning, with explicit simulated outcomes and no external dispatch. |
+Run `python -m pytest -q` to include the historical SOS API tests. They default to SQLite and can run against an isolated test PostgreSQL database with `TEST_DATABASE_URL`. The opt-in `RUN_BROWSER_TESTS=1` suite requires Playwright/Chromium. See [legacy test notes](docs/legacy/TESTING_STRATEGY.md) for that prototype.
 
-## Comparative protocol
+## Later phases
 
-Compare first-come-first-served, nearest-incident-first (route time), severity-first (operator-defined categories), optimization-only, and agent-assisted optimization. Use the same seeded incidents, shifts, capacity, route snapshots, time budgets and eligibility rules. Use stable tie-breaking. Keep versions, failed runs, workload settings and timeout handling. Pair runs by scenario and report uncertainty as sample size permits.
-
-- Receipt rate = uniquely acknowledged reports divided by valid submitted reports, with uncertain receipts and failures counted separately. Replay suppression = repeated accepted event keys without additional rows divided by attempts to replay accepted keys.
-- Response delay = simulated arrival time minus report receipt time in minutes; report median and tail percentiles alongside the count of unserved cases. Service coverage = fulfilled eligible demand divided by eligible demand.
-- Utilization = committed eligible resource time divided by available resource time. Report hard-constraint violations, infeasibility, solve latency and solver status.
-- Equity = report the largest gap in service coverage between defined zones, with counts and eligibility caveats. Explain any proxy outcomes and avoid real-world survival inference.
-- Agent quality = supported extracted fields divided by cited extracted fields, unsupported claim frequency, reviewer overrides, false negatives on critical items and validation fallback rate. Declare denominators and report empty or uncertain cases separately.
-
-See [Requirements](docs/REQUIREMENTS.md) and [AI design](docs/AI_AGENT_DESIGN.md).
+Check reproducible event ordering, directed routes, blocked roads, unavailable teams, capacity, infeasibility and independently validated solver output. Test agent IDs, stale inputs, missing provider settings, fabricated output, timeout and fallback. Use paired seeds, identical hard constraints and versioned inputs. Test high-level Scenarios–Run–Results browser flows when the React UI exists. Hosted checks cover private access, bounded work, quota/cold-start behavior and recovery.

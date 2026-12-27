@@ -1,17 +1,12 @@
-# Architecture decision records
+# Simulator architecture decisions
 
-This index records decisions inferred from the checked-out implementation and explicitly open research choices. Status describes the decision, not deployment readiness.
+| Decision | Status | Rationale and consequence |
+| --- | --- | --- |
+| SIM-ADR-001. Simulator-first product | Adopted | The main deliverable is reproducible synthetic scenario comparison. Make the Phase 0 simulator the default app and keep the SOS app separate, including its prior tests and docs. |
+| SIM-ADR-002. Local scenario v1 first | Adopted | Use strict versioned JSON and one fixture without cloud or DB dependencies. Reuse the same validation from CLI and HTTP. |
+| SIM-ADR-003. Deterministic shared constraints | Adopted | Nearest reachable, optimizer and agent-assisted optimizer use shared eligibility and resource rules. Validate an allocation before it changes simulated state. |
+| SIM-ADR-004. Fixture-first agents | Adopted direction | Default to zero external calls. Optional local/free paths are available by phase. Hosted preference is Grok then Gemini when authorized, with deterministic fallback and explicit mode labels. |
+| SIM-ADR-005. Hosted demo boundary | Planned | Use Vercel, Render and Neon only for authorized private demos. Keep JSON/CSV portability and local batch runs. |
+| SIM-ADR-006. Evaluation revisions | Open | Freeze event tie ordering, interruption/release semantics, baseline/solver objective and budget during Phases 1–2, then record changes and sensitivity assumptions. |
 
-| ID and status | Decision, rationale and consequence |
-| --- | --- |
-| ADR-001 Adopted | Modular monolith with same-origin browser. Keeps transaction and trust boundaries local. Add workers or service separation only when evidence supports it. See [architecture](ARCHITECTURE.md). |
-| ADR-002 Adopted | PostgreSQL plus Alembic replaces seeded memory; start from a fresh schema and preserve old SQL as history. SQLite is a fast test substitute only. |
-| ADR-003 Adopted | Argon2id with opaque revocable sessions and locally provisioned staff. Simplifies controlled demos, while recovery, MFA and organization scoping remain open. |
-| ADR-004 Adopted | Separate check-in, receipt, incident and responder confirmation. Use persisted retry keys and a manual workflow. Confirmation has no real dispatch meaning. |
-| ADR-005 Adopted | Authenticate SMS delivery with HMAC/freshness and deduplicate on gateway event ID. Keep sender and inferred location unverified; separate consent links from data reads. |
-| ADR-006 Proposed | Advisory AI with verified read tools and deterministic validation before optimization. Select model/provider only after evaluation and privacy review. |
-| ADR-007 Open | Choose incident/report cardinality migration, mission cancellation and reassignment semantics, and operator scope before expanding the workflow. |
-| ADR-008 Open | Choose retention windows, audit event coverage, staged hosting/database TLS and SMS identity controls before wider access. |
-| ADR-009 Open | Establish objective and fairness metric, graph provenance, and hospital resource freshness/eligibility policy before committing to solver behavior. |
-
-New decisions record context, considered options, rationale, consequences, evidence, and status. Superseded entries point to replacements. See [Guardrails](GUARDRAILS.md) and [Roadmap](ROADMAP.md).
+Historical prototype decisions remain in [the legacy ADRs](legacy/DECISIONS.md). Update this current file when a simulator decision changes. Document consequences in the affected owning contracts.
