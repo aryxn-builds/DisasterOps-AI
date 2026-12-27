@@ -3,10 +3,10 @@
 Use [AGENTS.md](AGENTS.md) for agent workflow and [Guardrails](docs/GUARDRAILS.md) for project policy.
 
 - Python uses snake_case modules and functions, PascalCase schema/model classes, typed inputs and explicit transactions. Keep routers focused on HTTP and reuse domain services. Ruff can check or format affected Python when installed.
-- The browser currently uses vanilla JavaScript. Keep DOM text safe, handle rejected requests and stale async responses, use named camelCase functions, and avoid browser storage for private data. If TypeScript is later approved, use strict checking, explicit boundary types and runtime validation. No TypeScript toolchain is required today.
+- The Phase 0 workbench is a static local page. Next.js and TypeScript are planned in the UI phase. Keep browser output safe and use typed boundaries.
 - Keep root files for entry points and public assets, application modules under `disasterops/`, migrations under `migrations/`, tests under `tests/` and long-form guidance under `docs/`. Use short, descriptive file names.
 - Work from a clearly identified feature/development branch. Preserve existing edits. If authorized to commit, use descriptive changes such as `docs: document SOS receipt contract`. Keep each commit and PR reviewable.
-- Review dependencies for purpose, license, transitive risk and compatibility. Record changes to runtime requirements, environment variables and database contracts. Put safe examples in `.env.example`; secrets belong in ignored local configuration or a secret store.
+- Review dependencies for purpose, license, transitive risk and compatibility. Keep simulator runtime dependencies scoped to active features. Record changes to environment variables and schema contracts. Secrets belong in ignored local configuration or a secret store.
 - Log structured outcomes and correlation IDs. Catch expected failures at the boundary, preserve explicit validation/denial/conflict semantics, and avoid exposing exception internals. Retain safe reproducers with synthetic data.
 
 ## Pull request checklist and definition of done

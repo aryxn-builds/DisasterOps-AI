@@ -1,11 +1,14 @@
 # Changelog
 
-This log uses an Unreleased section for the present working tree. It does not assign a release or deployment date to local work.
-
 ## Unreleased
 
-- Modular FastAPI backend, PostgreSQL migrations, authenticated citizen SOS and separate safety check-ins.
-- Dispatcher review, manual assignment and responder confirmation, signed SMS intake, and scoped consent links.
-- Repository documentation, source-backed contracts, engineering and testing guidance, and canonical coding-agent instructions.
+- Made the local-first research simulator the default application. Archived the complete legacy SOS worktree in Git and removed its runtime, migrations and dependencies from the simulator baseline.
+- Implemented Phase 0 scenario v1, offline CLI, prototype workbench, bounded HTTP validation and the bundled Flood v1 scenario.
+- Reorganized the active handover around simulator requirements, workflow, technical architecture, AI design, schema, security, evidence and phase gates.
 
-See the [original audit](AUDIT.md) for the pre-foundation snapshot and [roadmap](docs/ROADMAP.md) for planned work.
+## Historical SOS prototype
+
+- Added the FastAPI/PostgreSQL SOS foundation, manual assignment and responder confirmation, signed SMS and consent links.
+- Fixed uncertain SOS receipt recovery, accessible dialogs and narrow-screen navigation. Added API and browser regression tests.
+
+See the [Git archive](docs/legacy/README.md) and [active roadmap](docs/ROADMAP.md).

@@ -54,6 +54,11 @@ node_modules/
 /backups/
 /playwright-report/
 /test-results/
+/artifacts/
+/output/*
+!/output/pdf/
+/output/pdf/*
+!/output/pdf/DisasterOps-AI-Simulator-Roadmap.pdf
 
 # IDE & OS
 .vscode/
