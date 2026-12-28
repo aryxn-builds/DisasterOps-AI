@@ -1,8 +1,10 @@
+from __future__ import annotations
+
 from collections import defaultdict
 from dataclasses import asdict, dataclass
 from math import ceil
 from statistics import median
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from .candidate_validation import validate_candidates
 from .dead_end import repair_dead_end
@@ -25,9 +27,13 @@ from .schema import (
 
 STRATEGY = "nearest-reachable"
 OPTIMIZED_STRATEGY = "ortools"
+AGENT_STRATEGY = "agent-assisted"
 BASELINE_VERSION = 2
 URGENCY = {"critical": 0, "urgent": 1, "routine": 2}
-Strategy = Literal["nearest-reachable", "ortools"]
+Strategy = Literal["nearest-reachable", "ortools", "agent-assisted"]
+
+if TYPE_CHECKING:
+    from .agents import AgentAdvisor
 
 
 @dataclass(frozen=True)
@@ -106,9 +112,16 @@ class RunResult:
 
 
 class Simulation:
-    def __init__(self, scenario: Scenario, strategy: Strategy):
+    def __init__(
+        self, scenario: Scenario, strategy: Strategy, agent: AgentAdvisor | None = None
+    ):
+        if (strategy == AGENT_STRATEGY) != (agent is not None):
+            raise ValueError(
+                "Agent assistance requires an advisor and the agent-assisted strategy"
+            )
         self.scenario = scenario
         self.strategy = strategy
+        self.agent = agent.for_simulation(scenario) if agent is not None else None
         self.roads = RoadNetwork(scenario.nodes, scenario.edges)
         self.edges = {edge.id: edge for edge in scenario.edges}
         self.teams = {
@@ -318,7 +331,14 @@ class Simulation:
                     self.reasons[incident.id] = options
 
             options = tuple(eligible)
-            result = solve_batch(snapshot, options)
+            priorities = {}
+            if self.agent is not None and options:
+                priorities, audit = self.agent.advise(snapshot, options)
+                self._record("agent_decision", **audit)
+            if priorities:
+                result = solve_batch(snapshot, options, priority_overrides=priorities)
+            else:
+                result = solve_batch(snapshot, options)
             candidates = result.candidates
             issues = validate_candidates(snapshot, candidates)
             fallback = None
@@ -362,7 +382,7 @@ class Simulation:
                 return
 
     def _plan(self) -> None:
-        if self.strategy == OPTIMIZED_STRATEGY:
+        if self.strategy in (OPTIMIZED_STRATEGY, AGENT_STRATEGY):
             self._plan_optimized()
         else:
             self._plan_nearest()
@@ -426,5 +446,10 @@ class Simulation:
         return RunResult(summary, outcomes, tuple(self.timeline))
 
 
-def run_simulation(scenario: Scenario, strategy: Strategy = STRATEGY) -> RunResult:
-    return Simulation(scenario, strategy).run()
+def run_simulation(
+    scenario: Scenario,
+    strategy: Strategy = STRATEGY,
+    *,
+    agent: AgentAdvisor | None = None,
+) -> RunResult:
+    return Simulation(scenario, strategy, agent).run()

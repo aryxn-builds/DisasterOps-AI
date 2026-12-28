@@ -1,5 +1,28 @@
 # Simulator benchmark report
 
+## Phase 3 PR hardening recheck
+
+Compared the original PR head `f3bffe7` with revision 2 on the bundled Flood v1 scenario, seed 42, using Python 3.14.4. All cohorts served 15 of 20 incidents and 29 of 37 demand units.
+
+| Strategy | Median / p90 before | Median / p90 after |
+| --- | ---: | ---: |
+| Nearest reachable | 14 / 63 min | 14 / 63 min |
+| OR-Tools | 14 / 28 min | 14 / 28 min |
+| Agent-assisted fixture | 13 / 28 min | 13 / 28 min |
+| Matched rules-only policy | — | 13 / 28 min |
+
+The fixture and rules cohorts used byte-identical observation inputs, logged six accepted stages each and made zero live calls. Rules and fixtures endorsed the same validated priorities in this case. This shows the effect of the evidence policy on this synthetic scenario. Live LLM contribution remains unmeasured.
+
+Ran `python -m disasterops.simulator compare --include-agent` twice per offline mode in fresh directories. All 14 files replayed byte-for-byte within each cohort. All nine Phase 2 files matched both the pre-fix run and earlier Phase 2 artifacts. The only changed fixture files against the original PR are `comparison.json`, `agent-assisted/manifest.json` and `agent-assisted/results.json`. They carry the new budget metadata, agent version and snapshot fingerprints. Scenario, observation and incident CSV files retained their bytes.
+
+The original 53 tests passed on the PR head. The hardened suite passed 87 tests, with Ruff, compileall and pip check passing locally. Provider tests used HTTP mocks.
+
+## Phase 3 fixture comparison
+
+Ran `python -m disasterops.simulator compare --include-agent --output-dir artifacts/flood-v1-phase3` on Flood v1, seed 42, using the bundled observation sidecar. All three runs served 15 of 20 incidents and 29 of 37 demand units. Median first-response delay was 14 minutes for nearest reachable, 14 for OR-Tools and 13 for agent-assisted fixture. P90 was 63, 28 and 28 minutes, respectively. Six advisory stages accepted fixture output and three ticks used raised planning priorities. The agent-assisted optimizer recorded zero rejected batches and fallbacks. The automated replay matched all 14 files byte-for-byte.
+
+The active suite passed 53 tests. Provider timeout, quota, failover and request envelopes were covered using mocks. No live model measurements were taken. These results measure one fixture strategy under the supplied synthetic observations.
+
 ## Phase 1 and 2 recheck
 
 Ran `python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2-recheck` with baseline and optimizer revision 2. Flood v1 still serves 15 of 20 incidents and 29 of 37 demand units in both strategies. Served median response is 14 minutes for both, with p90 of 63 for nearest reachable and 28 for OR-Tools. The optimizer reported 15 optimal batches, 19 ticks with no feasible assignment, and zero fallbacks, rejected batches or repairs. The automated replay matched all nine files byte-for-byte.

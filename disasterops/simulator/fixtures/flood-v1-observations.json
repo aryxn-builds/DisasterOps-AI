@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "scenario_id": "flood-v1",
+  "observations": [
+    {"id": "obs-01", "incident_id": "incident-03", "minute": 5, "urgency": "urgent"},
+    {"id": "obs-02", "incident_id": "incident-08", "minute": 21, "urgency": "urgent"},
+    {"id": "obs-03", "incident_id": "incident-08", "minute": 21, "urgency": "routine"},
+    {"id": "obs-04", "incident_id": "incident-11", "minute": 31, "urgency": null},
+    {"id": "obs-05", "incident_id": "incident-14", "minute": 41, "urgency": "urgent"},
+    {"id": "obs-06", "incident_id": "incident-18", "minute": 59, "urgency": "critical"}
+  ]
+}

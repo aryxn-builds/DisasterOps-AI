@@ -18,6 +18,7 @@ Minute = Annotated[int, Field(ge=0, le=1440)]
 Capacity = Annotated[int, Field(ge=0, le=1000)]
 Capability = Literal["water_rescue", "medical_transport"]
 CareLevel = Literal["general", "critical"]
+Urgency = Literal["routine", "urgent", "critical"]
 
 
 class ScenarioInput(BaseModel):
@@ -42,7 +43,7 @@ class Incident(ScenarioInput):
     node_id: Identifier
     arrival_minute: Minute
     demand: Annotated[int, Field(ge=1, le=1000)]
-    urgency: Literal["routine", "urgent", "critical"]
+    urgency: Urgency
     required_capability: Capability
     care_level: CareLevel
 

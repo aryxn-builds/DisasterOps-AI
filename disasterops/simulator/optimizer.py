@@ -1,10 +1,12 @@
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ortools import __version__ as ortools_version
 from ortools.sat.python import cp_model
 
 from .planning import IncidentOptions, PlanningSnapshot, TripCandidate
+from .schema import Urgency
 
 OPTIMIZER_VERSION = 2
 TIME_LIMIT_SECONDS = 1.0
@@ -24,6 +26,7 @@ def solve_batch(
     options: tuple[IncidentOptions, ...],
     *,
     time_limit_seconds: float = TIME_LIMIT_SECONDS,
+    priority_overrides: Mapping[str, Urgency] | None = None,
 ) -> SolveResult:
     if not options:
         return SolveResult("no_feasible_assignments")
@@ -40,6 +43,7 @@ def solve_batch(
     delays = []
     ties = []
     decisions = []
+    priorities_by_id = priority_overrides or {}
     # Each term has a fixed integer bound, allowing one lexicographic objective.
     tie_bound = 1
     for index, item in enumerate(options):
@@ -63,9 +67,8 @@ def solve_batch(
             team_load[option.identifier].append(var)
         for option, var in onward:
             facility_load[option.identifier].append(incident.demand * var)
-        priorities.append(
-            URGENCY_WEIGHTS[incident.urgency] * incident.demand * selected
-        )
+        priority = priorities_by_id.get(incident.id, incident.urgency)
+        priorities.append(URGENCY_WEIGHTS[priority] * incident.demand * selected)
         delays.append(
             (snapshot.minute - incident.arrival_minute) * selected + approach_minutes
         )

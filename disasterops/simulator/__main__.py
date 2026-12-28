@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .engine import OPTIMIZED_STRATEGY, STRATEGY, run_simulation
+from .engine import AGENT_STRATEGY, OPTIMIZED_STRATEGY, STRATEGY, run_simulation
 from .exports import export_comparison, export_run
 from .scenarios import BUNDLED_SCENARIOS, load_scenario, validation_issues
 from .schema import Scenario, ScenarioSummary
@@ -28,7 +28,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     run = commands.add_parser("run", help="Run one strategy and export results")
     compare = commands.add_parser(
-        "compare", help="Compare nearest reachable and OR-Tools"
+        "compare",
+        help="Compare nearest reachable, OR-Tools and optional agent assistance",
     )
     for command in (run, compare):
         command.add_argument(
@@ -37,8 +38,20 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument(
             "--output-dir", type=Path, help="New directory for JSON and CSV results"
         )
+        command.add_argument(
+            "--observations",
+            type=Path,
+            help="Synthetic observations JSON for agent assistance",
+        )
     run.add_argument(
-        "--strategy", choices=(STRATEGY, OPTIMIZED_STRATEGY), default=STRATEGY
+        "--strategy",
+        choices=(STRATEGY, OPTIMIZED_STRATEGY, AGENT_STRATEGY),
+        default=STRATEGY,
+    )
+    compare.add_argument(
+        "--include-agent",
+        action="store_true",
+        help="Include the agent-assisted strategy",
     )
     args = parser.parse_args(argv)
 
@@ -56,26 +69,69 @@ def main(argv: list[str] | None = None) -> int:
                 output = ScenarioSummary.from_scenario(scenario).model_dump()
             else:
                 comparing = args.command == "compare"
-                suffix = (
-                    "-comparison"
-                    if comparing
-                    else "-ortools"
-                    if args.strategy == OPTIMIZED_STRATEGY
-                    else ""
+                use_agent = (
+                    args.include_agent if comparing else args.strategy == AGENT_STRATEGY
                 )
+                if args.observations and not use_agent:
+                    raise ValueError(
+                        "--observations requires agent-assisted strategy or --include-agent"
+                    )
+                if comparing:
+                    suffix = "-agent-comparison" if use_agent else "-comparison"
+                else:
+                    suffix = "" if args.strategy == STRATEGY else f"-{args.strategy}"
                 destination = args.output_dir or Path("artifacts") / (
                     scenario.id + suffix
                 )
                 try:
+                    if destination.exists():
+                        raise FileExistsError(destination)
+                    agent = None
+                    if use_agent:
+                        from .agents import (
+                            FLOOD_OBSERVATIONS,
+                            AgentAdvisor,
+                            load_observations,
+                        )
+
+                        observations_path = args.observations
+                        if (
+                            observations_path is None
+                            and args.file.resolve()
+                            == BUNDLED_SCENARIOS["flood-v1"].resolve()
+                        ):
+                            observations_path = FLOOD_OBSERVATIONS
+                        try:
+                            agent = AgentAdvisor(
+                                load_observations(scenario, observations_path)
+                            )
+                        except OSError:
+                            raise ValueError(
+                                "Observations file could not be read"
+                            ) from None
                     if comparing:
                         baseline = run_simulation(scenario)
                         optimized = run_simulation(scenario, OPTIMIZED_STRATEGY)
+                        assisted = (
+                            (
+                                run_simulation(scenario, AGENT_STRATEGY, agent=agent),
+                                agent,
+                            )
+                            if agent is not None
+                            else None
+                        )
                         summary = export_comparison(
-                            destination, scenario, baseline, optimized
+                            destination,
+                            scenario,
+                            baseline,
+                            optimized,
+                            assisted=assisted,
                         )
                     else:
-                        result = run_simulation(scenario, args.strategy)
-                        export_run(destination, scenario, result, args.strategy)
+                        result = run_simulation(scenario, args.strategy, agent=agent)
+                        export_run(
+                            destination, scenario, result, args.strategy, agent=agent
+                        )
                         summary = asdict(result.summary)
                 except FileExistsError:
                     print(
@@ -88,10 +144,10 @@ def main(argv: list[str] | None = None) -> int:
                     return 1
                 output = {"output_dir": str(destination), "summary": summary}
     except ModuleNotFoundError as error:
-        if error.name != "ortools":
+        if error.name not in {"ortools", "langgraph", "langsmith", "httpx"}:
             raise
         print(
-            "OR-Tools is required for this strategy. Install the project requirements.",
+            "This strategy requires additional packages. Install the project requirements.",
             file=sys.stderr,
         )
         return 1
