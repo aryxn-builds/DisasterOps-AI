@@ -25,12 +25,16 @@
 2. Open `comparison.json` for all three summaries and deltas. In `agent-assisted/results.json`, inspect evidence flags, effective planning priorities and provider stage outcomes. The agent run also exports its observation sidecar.
 3. Supply `--observations` with a custom scenario to vary the evidence. Use `run --strategy agent-assisted` to run only the assisted strategy. See [provider settings](AI_ARCHITECTURE.md#provider-modes-and-fallback) for optional model experiments.
 
-## Planned research workspace
+## Phase 4 research workbench
 
 | View | Actions | Output |
 | --- | --- | --- |
-| Scenarios | Open a fixture, clone, import/edit and validate. | Frozen versions and precise field errors. |
-| Run | Choose strategies, seed and permitted agent mode. Run and replay events. | Timeline, graph, progress, affected incidents and failure states. |
-| Results | Compare strategies, inspect decision trace and download exports. | Coverage, delay, unserved reasons, solver status and reproducible artifacts. |
+| Scenarios | Open a bundled fixture or import JSON. Clone and edit incident, resource and timed event conditions. Validate and save a version. | Local saved versions, field errors and scenario JSON. |
+| Run | Choose one or more strategies, seed and horizon. Run locally and replay using the playhead or keyboard. Choose an incident to see its route and assignment. | Graph, timestamped events, visible pending and failure states, optional fixture observations. |
+| Results | Compare metrics, open the decision trace and inspect individual outcomes. Select a history entry to revisit successes or failures. | Coverage, delay, unserved reasons, rejection counts, solver and agent modes, JSON and CSV exports. |
 
-Use a white/near-black interface with roughly 8% blue and 2% teal accents, 24 px desktop padding, 16 px mobile padding and 44 px primary targets. Expected keyboard navigation, focus restoration, text alternatives and real loading/error states are described in the [UI specification](SIMULATOR_ROADMAP.md). There is no citizen sign-up, OTP, GPS, messaging or SMS step in this workflow.
+The workbench uses a white canvas, near-black text, blue actions and a small teal status accent. Desktop views use a sidebar and main panel. Mobile views stack the panels and contain wide results tables within named scroll areas. See [startup instructions](../README.md) and [Phase 4 architecture](PHASE_4_ARCHITECTURE.md).
+
+- **Clone and edit** carries forward scenario observations. **Validate and save version** includes the open edit to an existing timed event. Use **Add timed event** to queue a new event.
+- Under **Advanced**, use saved scenario observations or select a replacement file. If a variant changes the incident window, the evidence validator checks that the original observation times still fit. Both scenario and observation imports require valid UTF-8.
+- In **Results**, choose a saved history entry and the desired strategy, then select **Replay run**. The workbench loads the stored timeline. At an interruption the incident panel shows the reason and clears the previous route highlight until a later assignment.

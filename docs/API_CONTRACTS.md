@@ -6,9 +6,15 @@ Implemented routes are relative to `/api/v1/sim` and available through the local
 | --- | --- |
 | GET /scenarios | Array of summaries. A summary includes `id`, `title`, `schema_version`, `seed`, `horizon_minutes` and six collection counts. |
 | GET /scenarios/{scenario_id} | Full bundled scenario. Unknown identifiers return 404. |
+| GET /scenarios/flood-v1/observations | Validated bundled synthetic sidecar. The workbench uses it to save a copy of the evidence with a Flood clone. |
 | GET /schema | Generated scenario v1 JSON Schema, including event variants. |
 | POST /scenarios/validate | Read-only validation of an `application/json` body. Returns a summary on success. The operation does not save scenarios. |
+| POST /runs | Execute selected strategies on a validated synthetic scenario. Returns the frozen scenario, results keyed by strategy, and the effective observation sidecar when agent assistance is selected. Loopback only. |
 
 Validation returns 415 for the wrong media type, 413 beyond 256 KiB, and 422 for malformed JSON or contract violations. A 422 body has `detail` entries with `loc` (field names and zero-based indexes), `type` and `msg`. Duplicate properties anywhere in the JSON produce `duplicate_key`. Unknown key names in those locations are reported as `<unknown>`. Unexpected fields detected during schema validation are identified at the containing object.
 
-The root page is a local workbench and `/openapi.json` provides the machine-readable API contract. The workbench and API serve locally without CDN assets. Both strategy runs and comparisons use the local CLI. Scenario version saves, hosted comparisons and run status remain planned. See [export formats](DATA_SCHEMA.md#phase-2-comparison-and-solver-metadata) and [the product specification](SIMULATOR_ROADMAP.md). [Legacy SOS contracts](legacy/README.md) apply only to the archived prototype.
+`POST /runs` accepts `scenario`, a nonempty list of distinct `strategies` (`nearest-reachable`, `ortools` and `agent-assisted`), optional `observations_json` as raw JSON text, and optional `use_fixture_observations` for bundled Flood v1. The sidecar options require the agent-assisted strategy. A successful response includes `summary`, `incidents`, `timeline`, `manifest` and `csv` for each selected strategy. It uses fixture agent mode. All simulation time in the results is measured in minutes.
+
+Browser runs return 403 for non-loopback clients or a foreign origin, 413 beyond 321 KiB, 415 for a non-JSON request, 422 for invalid input, 429 when another local browser run is executing, and 504 when the run's time budget is exceeded. The server returns a complete result in the response and stores no run records. Browser history is handled in IndexedDB.
+
+The root page serves the local workbench and `/openapi.json` provides the API inventory. The workbench and API serve locally without CDN assets. See [export formats](DATA_SCHEMA.md) and [Phase 4 architecture](PHASE_4_ARCHITECTURE.md). [Legacy SOS contracts](legacy/README.md) apply to the archived prototype.

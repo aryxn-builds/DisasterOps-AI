@@ -51,6 +51,10 @@ Each ID is unique within the sidecar. An observation references an existing inci
 
 The `agent-assisted` run adds normalized `observations.json` and an `agent` manifest object with graph version, configured mode and sanitized model IDs, evidence hash, call budget and actual live attempts. Its `agent_decision` timeline entries record snapshot ID, stale or conflicting evidence, route assessments, provider outcomes, budget usage and effective priorities with cited evidence IDs. Existing incident output fields carry the original scenario urgency. `compare --include-agent` adds the third run and its deltas against `ortools`, with separate agent stage and optimizer counts. The `requested_mode` field distinguishes fixture, rules and live-provider cohorts.
 
+## Phase 4 browser storage
+
+IndexedDB stores two collections by browser origin. `versions` contains the validated Scenario v1 value, local version key, timestamp, import or variant source, and an optional observation sidecar. Cloning copies evidence records and updates the sidecar's `scenario_id` to the new version. Recognizable legacy Flood variants recover the bundled evidence when their incident identities match. `history` contains local key, timestamp, scenario title and seed plus either a completed run bundle with its frozen inputs or a failed run reason. Use a completed entry to replay its stored timeline or export the files for use outside this browser origin.
+
 ## Planned Neon PostgreSQL schema
 
 Use an isolated `simulator` schema on Neon. The Phase 0 simulator writes no database rows and has no Alembic revision. The legacy `0001_phase0` migration is for the historical SOS prototype.

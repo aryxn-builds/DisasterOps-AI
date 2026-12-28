@@ -11,6 +11,7 @@ DisasterOps AI is now a **local-first multi-agent disaster simulation research p
 - Phase 2 adds `run --strategy ortools` and `compare`. `planning.py` shares route eligibility across strategies, `optimizer.py` solves bounded CP-SAT batches and `candidate_validation.py` verifies proposals independently before use. Both runs use the same scenario hash and seed.
 - Before Phase 3, the shared parser now rejects duplicate JSON properties, both strategies preserve first contact through interruptions, and `dead_end.py` can revise one assignment to avoid stranding a pending incident. See [recheck results](docs/BENCHMARK_REPORT.md#phase-1-and-2-recheck) and the [export contract](docs/DATA_SCHEMA.md).
 - Phase 3 adds `run --strategy agent-assisted` and `compare --include-agent`. `agents.py` binds validated observations and a private call budget to each simulation. `agent_providers.py` owns opt-in live adapters and bounded response handling. Fixture is the offline default and rules mode provides a matched evidence cohort. The solver and candidate validator still control allocations. See [AI architecture](docs/AI_ARCHITECTURE.md).
+- Phase 4 adds the Next.js workbench in `frontend/`. Build it with `npm --prefix frontend run build` and serve it with `python server.py`. Browser runs use fixture-only agent assistance via `/api/v1/sim/runs`. Browser versions and history use IndexedDB. See [Phase 4 architecture](docs/PHASE_4_ARCHITECTURE.md) and [browser tests](TESTING_STRATEGY.md#phase-4-checks).
 
 ## Where to find decisions
 

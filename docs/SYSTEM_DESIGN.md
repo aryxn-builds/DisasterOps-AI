@@ -19,3 +19,7 @@ At a planning tick, compute eligible directed route options for pending incident
 ## Implemented Phase 3
 
 At each eligible planning tick, the advisory graph can assess synthetic observations against the current snapshot, summarize eligible routes and recommend a bounded priority change. Validated priorities enter the existing optimizer objective. Invalid or unavailable advice leaves the baseline priorities in place. The engine still validates proposed assignments as a batch. Retain the observation input and provider trace so fixture and live runs can be analyzed separately. See [AI architecture](AI_ARCHITECTURE.md).
+
+## Implemented Phase 4
+
+Validate and save an immutable scenario version in the browser, configure a run and submit the chosen strategies to the local server. After execution, replay the returned timeline, inspect an incident and compare strategy outcomes. Store the frozen inputs and completed results or a failure reason in IndexedDB. Export results for work outside the browser. See [Phase 4 architecture](PHASE_4_ARCHITECTURE.md).

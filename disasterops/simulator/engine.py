@@ -4,6 +4,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass
 from math import ceil
 from statistics import median
+from time import monotonic
 from typing import TYPE_CHECKING, Literal
 
 from .candidate_validation import validate_candidates
@@ -111,9 +112,18 @@ class RunResult:
     timeline: tuple[TimelineEvent, ...]
 
 
+class RunTimeLimit(TimeoutError):
+    pass
+
+
 class Simulation:
     def __init__(
-        self, scenario: Scenario, strategy: Strategy, agent: AgentAdvisor | None = None
+        self,
+        scenario: Scenario,
+        strategy: Strategy,
+        agent: AgentAdvisor | None = None,
+        *,
+        deadline: float | None = None,
     ):
         if (strategy == AGENT_STRATEGY) != (agent is not None):
             raise ValueError(
@@ -122,6 +132,7 @@ class Simulation:
         self.scenario = scenario
         self.strategy = strategy
         self.agent = agent.for_simulation(scenario) if agent is not None else None
+        self.deadline = deadline
         self.roads = RoadNetwork(scenario.nodes, scenario.edges)
         self.edges = {edge.id: edge for edge in scenario.edges}
         self.teams = {
@@ -148,6 +159,10 @@ class Simulation:
 
     def _record(self, event_type: str, **details) -> None:
         self.timeline.append(TimelineEvent(self.minute, event_type, details))
+
+    def _check_deadline(self) -> None:
+        if self.deadline is not None and monotonic() >= self.deadline:
+            raise RunTimeLimit("The local browser run exceeded its time limit")
 
     @staticmethod
     def _assignment_details(assignment: Assignment) -> dict:
@@ -320,6 +335,7 @@ class Simulation:
 
         # Only repeat this tick when a zero-minute trip freed a team.
         while self.pending:
+            self._check_deadline()
             snapshot = self._snapshot()
             eligible = []
             for incident in self._queue():
@@ -389,6 +405,7 @@ class Simulation:
 
     def run(self) -> RunResult:
         for minute in range(self.scenario.horizon_minutes + 1):
+            self._check_deadline()
             self.minute = minute
             completed = self._advance_trips()
             changed = self._apply_changes()
@@ -451,5 +468,6 @@ def run_simulation(
     strategy: Strategy = STRATEGY,
     *,
     agent: AgentAdvisor | None = None,
+    deadline: float | None = None,
 ) -> RunResult:
-    return Simulation(scenario, strategy, agent).run()
+    return Simulation(scenario, strategy, agent, deadline=deadline).run()

@@ -26,12 +26,15 @@ The simulator uses [shared planning rules](../disasterops/simulator/planning.py)
 
 The CLI can run an [advisory graph](AI_ARCHITECTURE.md) between route eligibility and CP-SAT. It reads a synthetic observation sidecar and a frozen view of eligible options. Its validated output can adjust the solver's priority weights. Execution and independent feasibility validation remain in the engine.
 
+## Implemented Phase 4
+
+FastAPI serves a static Next.js export and a loopback-only simulation endpoint. The workbench handles scenario versions, replay, side-by-side results and downloads. It stores selected scenario versions and run history in the browser. See [Phase 4 architecture](PHASE_4_ARCHITECTURE.md).
+
 ## Future components
 
 | Component | Responsibility |
 | --- | --- |
-| Presentation | Local browser workbench now. Next.js, TypeScript and three simulator views planned. |
-| Storage | Local JSON/CSV for portable experiments. Optional Neon for hosted versions and run results. |
+| Storage | IndexedDB for local browser history and JSON/CSV for portable experiments. Optional Neon for hosted versions and results. |
 | Hosted trust boundary | Vercel Auth, server-side proxy, authenticated Render API and TLS to Neon. Official deployment remains elective. |
 
 The core optimizer and validation services must run without the agent graph. Keep benchmark batches local and separate from interactive work. See [Data schema](DATA_SCHEMA.md), [AI architecture](AI_ARCHITECTURE.md) and [System design](SYSTEM_DESIGN.md).
