@@ -12,7 +12,7 @@ python -m disasterops.simulator schema
 python -m ruff check disasterops/simulator tests/test_simulator.py server.py
 ```
 
-The simulator tests exercise default startup with deliberately invalid database configuration, fixture discovery, the generated schema, strict type handling, bad references, duplicate IDs, horizon bounds, malformed and oversized inputs, redaction, CLI errors and absence of legacy routes. The Phase 0 Chromium smoke check confirmed keyboard navigation, no horizontal overflow at 320 px and local-only resources. Start `python server.py` for a loopback smoke check. Results and measured input validation costs belong in the [Benchmark report](docs/BENCHMARK_REPORT.md).
+The simulator tests exercise default startup with deliberately invalid database configuration, fixture discovery, the generated schema, strict type handling, bad references, duplicate IDs, horizon bounds, malformed and oversized inputs, redaction, CLI errors and absence of legacy routes. Duplicate JSON property regressions cover root and nested keys, escaped key spellings, redacted unknown keys and rejection before export. The Phase 0 Chromium smoke check confirmed keyboard navigation, no horizontal overflow at 320 px and local-only resources. Start `python server.py` for a loopback smoke check. Results and measured input validation costs belong in the [Benchmark report](docs/BENCHMARK_REPORT.md).
 
 Run `python -m pytest -q` to exercise the complete active simulator suite. Historical SOS tests are available through the [Git archive](docs/legacy/README.md).
 
@@ -23,7 +23,17 @@ python -m pytest -q tests/test_simulation_engine.py
 python -m disasterops.simulator run --output-dir artifacts/flood-v1
 ```
 
-The engine suite exercises both graph directions, parallel edges, priority, known route times, zero-minute trips, horizon completion, interruption and capacity release. It verifies that Flood v1 exports reproduce byte-for-byte and that invalid scenarios and existing output directories are handled safely.
+The engine suite exercises both graph directions, parallel edges, priority, known route times, zero-minute trips, horizon completion, interruption and capacity release. It verifies that first contact survives a retry or an eventual unserved outcome and that served-only statistics still exclude unserved outcomes. It verifies that Flood v1 exports reproduce byte-for-byte and that invalid scenarios and existing output directories are handled safely.
+
+## Phase 2 checks
+
+```powershell
+python -m pip install -r requirements-dev.txt
+python -m pytest -q tests/test_simulation_engine.py
+python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2
+```
+
+Check that a known small case reaches its optimum, reservations stay within aggregate capacity, corrupted or conflicting batches are rejected, and a forced solver timeout uses the recorded fallback. One-way regression cases exercise visit reordering, an alternate facility, shared facility capacity and insufficient time for both trips. Compare both Flood v1 runs and replay all artifacts byte-for-byte. Keep one-scenario timing evidence separate from the research cohort. [Benchmark report](docs/BENCHMARK_REPORT.md)
 
 ## Later phases
 

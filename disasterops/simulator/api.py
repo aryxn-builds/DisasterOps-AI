@@ -9,6 +9,7 @@ from .scenarios import (
     BUNDLED_SCENARIOS,
     MAX_SCENARIO_BYTES,
     load_scenario,
+    parse_scenario,
     validation_issues,
 )
 from .schema import Scenario, ScenarioSummary
@@ -74,7 +75,7 @@ def create_app() -> FastAPI:
                 raise HTTPException(413, "Scenario exceeds the 256 KiB limit")
             raw.extend(chunk)
         try:
-            scenario = await run_in_threadpool(Scenario.model_validate_json, raw)
+            scenario = await run_in_threadpool(parse_scenario, raw)
         except ValidationError as error:
             raise HTTPException(422, validation_issues(error)) from None
         return ScenarioSummary.from_scenario(scenario)

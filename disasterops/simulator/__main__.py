@@ -6,8 +6,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .engine import run_simulation
-from .exports import export_run
+from .engine import OPTIMIZED_STRATEGY, STRATEGY, run_simulation
+from .exports import export_comparison, export_run
 from .scenarios import BUNDLED_SCENARIOS, load_scenario, validation_issues
 from .schema import Scenario, ScenarioSummary
 
@@ -26,14 +26,19 @@ def main(argv: list[str] | None = None) -> int:
     validate.add_argument(
         "file", type=Path, nargs="?", default=BUNDLED_SCENARIOS["flood-v1"]
     )
-    run = commands.add_parser(
-        "run", help="Run the nearest reachable simulation and export results"
+    run = commands.add_parser("run", help="Run one strategy and export results")
+    compare = commands.add_parser(
+        "compare", help="Compare nearest reachable and OR-Tools"
     )
+    for command in (run, compare):
+        command.add_argument(
+            "file", type=Path, nargs="?", default=BUNDLED_SCENARIOS["flood-v1"]
+        )
+        command.add_argument(
+            "--output-dir", type=Path, help="New directory for JSON and CSV results"
+        )
     run.add_argument(
-        "file", type=Path, nargs="?", default=BUNDLED_SCENARIOS["flood-v1"]
-    )
-    run.add_argument(
-        "--output-dir", type=Path, help="New directory for JSON and CSV results"
+        "--strategy", choices=(STRATEGY, OPTIMIZED_STRATEGY), default=STRATEGY
     )
     args = parser.parse_args(argv)
 
@@ -50,10 +55,28 @@ def main(argv: list[str] | None = None) -> int:
             if args.command == "validate":
                 output = ScenarioSummary.from_scenario(scenario).model_dump()
             else:
-                result = run_simulation(scenario)
-                destination = args.output_dir or Path("artifacts") / scenario.id
+                comparing = args.command == "compare"
+                suffix = (
+                    "-comparison"
+                    if comparing
+                    else "-ortools"
+                    if args.strategy == OPTIMIZED_STRATEGY
+                    else ""
+                )
+                destination = args.output_dir or Path("artifacts") / (
+                    scenario.id + suffix
+                )
                 try:
-                    export_run(destination, scenario, result)
+                    if comparing:
+                        baseline = run_simulation(scenario)
+                        optimized = run_simulation(scenario, OPTIMIZED_STRATEGY)
+                        summary = export_comparison(
+                            destination, scenario, baseline, optimized
+                        )
+                    else:
+                        result = run_simulation(scenario, args.strategy)
+                        export_run(destination, scenario, result, args.strategy)
+                        summary = asdict(result.summary)
                 except FileExistsError:
                     print(
                         "The export directory already exists. Choose a new --output-dir.",
@@ -63,10 +86,15 @@ def main(argv: list[str] | None = None) -> int:
                 except OSError:
                     print("Could not write simulation exports.", file=sys.stderr)
                     return 1
-                output = {
-                    "output_dir": str(destination),
-                    "summary": asdict(result.summary),
-                }
+                output = {"output_dir": str(destination), "summary": summary}
+    except ModuleNotFoundError as error:
+        if error.name != "ortools":
+            raise
+        print(
+            "OR-Tools is required for this strategy. Install the project requirements.",
+            file=sys.stderr,
+        )
+        return 1
     except ValidationError as error:
         print(
             json.dumps({"detail": validation_issues(error)}, indent=2), file=sys.stderr

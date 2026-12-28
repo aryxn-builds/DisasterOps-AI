@@ -6,7 +6,7 @@
 | SIM-002 | Publish scenario schema v1 and a reproducible flood fixture. | 0 · implemented | Catalogue and schema endpoints return the expected version, seed and counts. |
 | SIM-003 | Validate JSON, sizes, references, uniqueness and event horizon with field paths. | 0 · implemented | Invalid inputs fail safely and leave the fixture unchanged. |
 | SIM-004 | Run deterministic events and nearest eligible reachable assignments. | 1 · implemented | Repeated Flood v1 exports match byte-for-byte. Closures, unavailable teams, capacity drops and unserved demand are explicit. |
-| SIM-005 | Solve capacity-constrained allocation and independently validate output. | 2 · planned | Hand-checkable cases and timeout/infeasibility tests pass. |
+| SIM-005 | Solve capacity-constrained allocation and independently validate output. | 2 · implemented | A known small optimum is reached, invalid batches never change state, timeout/no-feasible status is explicit and Flood v1 exports compare reproducibly. |
 | SIM-006 | Use three coordinated, typed advisory stages. | 3 · planned | Validated proposals affect planning without overriding feasibility. Log real/fixture provider and fallback. |
 | SIM-007 | Provide a clean local Scenarios, Run and Results workflow. | 4 · planned | Responsive keyboard, empty/error and export paths pass browser checks. |
 | SIM-008 | Produce paired, reproducible research reports. | 5 · planned | Freeze inputs, seeds, versions and cohorts. Include failures and limitations. |

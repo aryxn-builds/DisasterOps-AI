@@ -19,6 +19,7 @@ flowchart LR
 - The seed is retained in the manifest. The Phase 1 baseline makes no random choices on a fixed scenario. Sort incidents by critical, urgent, routine, then arrival minute and ID. Route and team ties use stable IDs.
 - Track team position, team availability, active trip, facility occupied units and reserved units. A completed team is released at the destination facility. One trip represents all demand for one incident. Bed occupancy lasts to the horizon.
 - Reconsider pending work after an incident arrival, completed trip or external event. When a closure affects the untraveled part of an active route, a team goes offline or capacity cannot cover its reservations, interrupt affected work, release its reservation and requeue the incident. On interruption keep the last reached road node. If a capacity drop requires preemption, interrupt the newest reservation first, with IDs breaking ties. Already admitted demand remains occupied.
+- Keep the first team arrival as `first_response_minute`, even when a later interruption causes a retry or the incident remains unserved. Derive response delay from first contact and aggregate delays over served incidents. `reached_minute` records the completed trip's arrival at the incident.
 
 ## Roads and policy
 

@@ -8,14 +8,15 @@ DisasterOps AI is now a **local-first multi-agent disaster simulation research p
 - `disasterops/simulator/schema.py` owns the version 1 synthetic scenario contract and cross-record validation. `fixtures/flood-v1.json` is the small benchmark fixture.
 - `disasterops/simulator/api.py` serves the bundled catalogue, scenario, JSON Schema and validation endpoint under `/api/v1/sim`.
 - `python -m disasterops.simulator run --output-dir artifacts/flood-v1` runs the Phase 1 baseline. `engine.py` coordinates the simulated minute clock and nearest-reachable assignment, `routing.py` handles directed open roads and `exports.py` writes four deterministic artifacts to a new directory.
-- The seed and scenario hash are preserved in the manifest. The baseline uses fixed inputs and stable tie-breaking. Phase 2 adds optimization and its independent candidate validator using the same feasibility rules.
+- Phase 2 adds `run --strategy ortools` and `compare`. `planning.py` shares route eligibility across strategies, `optimizer.py` solves bounded CP-SAT batches and `candidate_validation.py` verifies proposals independently before use. Both runs use the same scenario hash and seed. Phase 3 adds agent advice.
+- Before Phase 3, the shared parser now rejects duplicate JSON properties, both strategies preserve first contact through interruptions, and `dead_end.py` can revise one assignment to avoid stranding a pending incident. See [recheck results](docs/BENCHMARK_REPORT.md#phase-1-and-2-recheck) and the [export contract](docs/DATA_SCHEMA.md).
 
 ## Where to find decisions
 
 | Topic | Owner |
 | --- | --- |
 | Current and next phase | [Roadmap](docs/ROADMAP.md), [Requirements](docs/REQUIREMENTS.md) |
-| Implementation and deployment boundaries | [Architecture](docs/ARCHITECTURE.md), [Phase 1 architecture](docs/PHASE_1_ARCHITECTURE.md), [System design](docs/SYSTEM_DESIGN.md), [Deployment](docs/DEPLOYMENT.md) |
+| Implementation and deployment boundaries | [Architecture](docs/ARCHITECTURE.md), [Phase 1 architecture](docs/PHASE_1_ARCHITECTURE.md), [Phase 2 architecture](docs/PHASE_2_ARCHITECTURE.md), [System design](docs/SYSTEM_DESIGN.md), [Deployment](docs/DEPLOYMENT.md) |
 | Interfaces and persistence | [API contracts](docs/API_CONTRACTS.md), [Data schema](docs/DATA_SCHEMA.md) |
 | Agents and model fallback | [AI architecture](docs/AI_ARCHITECTURE.md) |
 | Screens and interaction | [User flow](docs/USER_FLOW.md), [Product and UI specification](docs/SIMULATOR_ROADMAP.md) |

@@ -1,5 +1,30 @@
 # Simulator benchmark report
 
+## Phase 1 and 2 recheck
+
+Ran `python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2-recheck` with baseline and optimizer revision 2. Flood v1 still serves 15 of 20 incidents and 29 of 37 demand units in both strategies. Served median response is 14 minutes for both, with p90 of 63 for nearest reachable and 28 for OR-Tools. The optimizer reported 15 optimal batches, 19 ticks with no feasible assignment, and zero fallbacks, rejected batches or repairs. The automated replay matched all nine files byte-for-byte.
+
+The active suite passed 35 tests. The post-contact interruption reproducer records first contact at minute 2 and the successful retry at minute 3 in both modes. Duplicate properties fail on CLI and HTTP. The one-way reproducer now serves both incidents, up from one with the original optimizer. The tests also verify an alternate destination, capacity shared by the two trips and a horizon that prevents the repair.
+
+A separate trace replay checked 575 assignment starts across 32 Flood variants and both policies. It verified directed routes, closures, capability, availability, facility reservations, horizon, first contact and served-only metrics. Eight variant pairs replayed identically. Variants use Python `Random` seeds 0–31, ±4 minute shifts of incident and event times, incident demands 1–4, initial facility capacities 0–10 and five removed directed edges for seeds 16–31. Served demand matched in 29 variants. OR-Tools served more in seeds 28 and 30, and nearest reachable served more in seed 7 (23 vs 22 units). This checks correctness and illustrates variation in coverage. The paired research cohort is a later phase.
+
+## Measured in Phase 2
+
+Executed `python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2`. Both strategies used Flood v1, seed 42, the same input hash and a 120-minute horizon. The exported Phase 1 baseline files also matched the earlier Phase 1 run byte-for-byte.
+
+| Metric | Nearest reachable | OR-Tools |
+| --- | ---: | ---: |
+| Incidents served / total | 15 / 20 | 15 / 20 |
+| Demand served / eligible units | 29 / 37 | 29 / 37 |
+| Unserved incidents due to capacity | 5 | 5 |
+| Simulated response delay, median / p90 among served | 14 / 63 minutes | 14 / 28 minutes |
+| Interrupted assignments | 2 | 2 |
+| Engine-only wall time, median / p95 | 3.603 / 4.854 ms | 47.723 / 70.899 ms |
+
+The optimizer logged 15 optimal batches, 19 ticks with no feasible assignment, zero rejected batches and zero fallbacks. On this scenario, it served the same demand and reduced p90 delay by 35 simulated minutes. This comparison is one synthetic scenario and seed. A broader cohort and live-agent results remain reserved for their respective phases.
+
+The timing run used Python 3.14.4, NetworkX 3.6.1 and OR-Tools 9.15.6755 on Windows AMD64. It measured `run_simulation` after fixture load, with 5 warm-ups and 30 timed runs per strategy and nearest-rank p95. It excludes HTTP and file exports. The active test suite passed 24 cases, including paired byte-for-byte replay, a known small optimum, capacity limits, tampered paths and timeout fallback.
+
 ## Measured in Phase 1
 
 Flood v1, schema 1, seed 42, 120-minute horizon; nearest-reachable baseline v1. One run produced the following synthetic outcomes:
@@ -81,7 +106,7 @@ for label, check in (
 | --- | --- |
 | Served demand | Served eligible demand units divided by total eligible demand units. Publish numerator and denominator and report zero eligible demand as unavailable. |
 | Unserved incidents | Eligible incidents that did not receive a qualifying service outcome by the horizon, grouped by reason. |
-| Response delay | Simulated arrival minute minus incident arrival minute. Report median and p90 for served incidents with the unserved count separately. |
+| Response delay | First simulated team arrival minute minus incident arrival minute. Report median and p90 for served incidents with the unserved count separately. |
 | Utilization | Assigned eligible team minutes divided by available simulated team minutes. |
 | Feasibility | Count of rejected or invalid candidates and hard-constraint violations in accepted assignments, with solver outcomes and execution time. |
 | Agent evidence | Supported references, rejected output, fallback frequency, and changes to planner inputs and resulting assignments. |

@@ -1,6 +1,7 @@
 import json
 from copy import deepcopy
 
+import pytest
 from fastapi.testclient import TestClient
 
 from disasterops.simulator.__main__ import main
@@ -122,3 +123,41 @@ def test_cli_validates_bundled_and_custom_files(tmp_path, capsys):
     custom.write_bytes(b" " * (MAX_SCENARIO_BYTES + 1))
     assert main(["validate", str(custom)]) == 1
     assert "256 KiB" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("field", "duplicate", "location"),
+    [
+        ("seed", '"seed": 424242, ', ["seed"]),
+        ("minute", r'"minu\u0074e": 424242, ', ["events", 0, "minute"]),
+        ("seed", '"private-label": 424242, "private-label": 424242, ', ["<unknown>"]),
+    ],
+)
+def test_duplicate_json_keys_are_rejected_in_cli_and_http(
+    field, duplicate, location, tmp_path, capsys
+):
+    path = tmp_path / "duplicate.json"
+    fixture = BUNDLED_SCENARIOS["flood-v1"].read_text(encoding="utf-8")
+    path.write_text(
+        fixture.replace(f'"{field}":', f'{duplicate}"{field}":', 1), encoding="utf-8"
+    )
+    expected = [
+        {"loc": location, "type": "duplicate_key", "msg": "Duplicate JSON property"}
+    ]
+    assert main(["validate", str(path)]) == 1
+    cli_error = capsys.readouterr().err
+    assert json.loads(cli_error)["detail"] == expected
+    target = tmp_path / "output"
+    assert main(["run", str(path), "--output-dir", str(target)]) == 1
+    assert not target.exists()
+    with TestClient(app) as client:
+        response = client.post(
+            PREFIX + "/scenarios/validate",
+            content=path.read_bytes(),
+            headers={"Content-Type": "application/json"},
+        )
+    assert response.status_code == 422
+    assert response.json()["detail"] == expected
+    for submitted_value in ("private-label", "424242"):
+        assert submitted_value not in cli_error
+        assert submitted_value not in response.text

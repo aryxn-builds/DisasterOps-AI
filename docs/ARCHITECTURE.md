@@ -16,13 +16,16 @@ flowchart LR
 
 The `run` CLI validates a scenario and calls the [domain engine](../disasterops/simulator/engine.py). The engine owns the minute clock, resource state and nearest-reachable policy. [Routing](../disasterops/simulator/routing.py) caches shortest paths for a snapshot of open directed edges. [Exports](../disasterops/simulator/exports.py) writes scenario, manifest, results JSON and incident CSV into a new directory.
 
-## Planned boundaries
-
 See [Phase 1 architecture](PHASE_1_ARCHITECTURE.md) for the engine design and export interface.
+
+## Implemented Phase 2
+
+The simulator uses [shared planning rules](../disasterops/simulator/planning.py) and a bounded [OR-Tools solver](../disasterops/simulator/optimizer.py). The engine [independently validates](../disasterops/simulator/candidate_validation.py) the solver batch and any [one-way dead-end repair](../disasterops/simulator/dead_end.py) before applying it. The CLI runs both strategies on a shared scenario with independent state and emits a paired comparison. See [Phase 2 architecture](PHASE_2_ARCHITECTURE.md).
+
+## Future components
 
 | Component | Responsibility |
 | --- | --- |
-| Route and allocation services | Extend the Phase 1 routing and baseline with an OR-Tools candidate solver and independent feasibility validator. |
 | Agent graph | Read snapshots, return constrained advice, validate references and log selected provider and model. |
 | Presentation | Local browser workbench now. Next.js, TypeScript and three simulator views planned. |
 | Storage | Local JSON/CSV for portable experiments. Optional Neon for hosted versions and run results. |

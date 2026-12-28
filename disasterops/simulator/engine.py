@@ -1,50 +1,33 @@
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from math import ceil
 from statistics import median
 from typing import Literal
 
+from .candidate_validation import validate_candidates
+from .dead_end import repair_dead_end
+from .planning import (
+    FacilityState,
+    IncidentOptions,
+    PlanningSnapshot,
+    TeamState,
+    TripCandidate,
+    UnservedReason,
+    eligible_routes,
+)
 from .routing import RoadNetwork, Route
 from .schema import (
-    Facility,
     Incident,
     RoadStatusEvent,
     Scenario,
-    Team,
     TeamAvailabilityEvent,
 )
 
 STRATEGY = "nearest-reachable"
-BASELINE_VERSION = 1
+OPTIMIZED_STRATEGY = "ortools"
+BASELINE_VERSION = 2
 URGENCY = {"critical": 0, "urgent": 1, "routine": 2}
-UnservedReason = Literal[
-    "no_capable_team",
-    "teams_unavailable",
-    "no_suitable_facility",
-    "facility_capacity",
-    "incident_unreachable",
-    "facility_unreachable",
-    "horizon",
-]
-
-
-@dataclass
-class TeamState:
-    config: Team
-    node_id: str
-    available: bool
-
-
-@dataclass
-class FacilityState:
-    config: Facility
-    capacity: int
-    reserved: int = 0
-    occupied: int = 0
-
-    @property
-    def remaining(self) -> int:
-        return max(0, self.capacity - self.occupied - self.reserved)
+Strategy = Literal["nearest-reachable", "ortools"]
 
 
 @dataclass(frozen=True)
@@ -101,6 +84,7 @@ class IncidentOutcome:
     response_delay_minutes: int | None = None
     approach_edges: tuple[str, ...] = ()
     onward_edges: tuple[str, ...] = ()
+    first_response_minute: int | None = None
 
 
 @dataclass(frozen=True)
@@ -122,9 +106,11 @@ class RunResult:
 
 
 class Simulation:
-    def __init__(self, scenario: Scenario):
+    def __init__(self, scenario: Scenario, strategy: Strategy):
         self.scenario = scenario
+        self.strategy = strategy
         self.roads = RoadNetwork(scenario.nodes, scenario.edges)
+        self.edges = {edge.id: edge for edge in scenario.edges}
         self.teams = {
             team.id: TeamState(team, team.node_id, team.available)
             for team in scenario.teams
@@ -143,6 +129,7 @@ class Simulation:
         self.pending: dict[str, Incident] = {}
         self.reasons: dict[str, UnservedReason] = {}
         self.outcomes: dict[str, IncidentOutcome] = {}
+        self.first_responses: dict[str, int] = {}
         self.timeline: list[TimelineEvent] = []
         self.minute = 0
 
@@ -158,6 +145,7 @@ class Simulation:
         }
 
     def _reach(self, assignment: Assignment) -> None:
+        self.first_responses.setdefault(assignment.incident.id, self.minute)
         self._record("incident_reached", **self._assignment_details(assignment))
 
     def _complete(self, assignment: Assignment) -> None:
@@ -178,9 +166,11 @@ class Simulation:
             assigned_minute=assignment.assigned_minute,
             reached_minute=assignment.reached_minute,
             complete_minute=assignment.complete_minute,
-            response_delay_minutes=assignment.reached_minute - incident.arrival_minute,
+            response_delay_minutes=self.first_responses[incident.id]
+            - incident.arrival_minute,
             approach_edges=assignment.approach.edge_ids,
             onward_edges=assignment.onward.edge_ids,
+            first_response_minute=self.first_responses[incident.id],
         )
         self._record("assignment_completed", **self._assignment_details(assignment))
 
@@ -244,70 +234,21 @@ class Simulation:
                 self._interrupt(assignment, node, "capacity_reduced")
         return True
 
-    def _select(self, incident: Incident) -> Assignment | UnservedReason:
-        capable = [
-            team
-            for team in self.teams.values()
-            if incident.required_capability in team.config.capabilities
-        ]
-        if not capable:
-            return "no_capable_team"
-        free = [
-            team
-            for team in capable
-            if team.available and team.config.id not in self.active
-        ]
-        if not free:
-            return "teams_unavailable"
-        suitable = [
-            facility
-            for facility in self.facilities.values()
-            if incident.care_level in facility.config.care_levels
-        ]
-        if not suitable:
-            return "no_suitable_facility"
-        available = [
-            facility for facility in suitable if facility.remaining >= incident.demand
-        ]
-        if not available:
-            return "facility_capacity"
-
-        approaches = [
-            (route.minutes, team.config.id, route)
-            for team in free
-            if (route := self.roads.shortest(team.node_id, incident.node_id))
-            is not None
-        ]
-        if not approaches:
-            return "incident_unreachable"
-        destinations = [
-            (route.minutes, facility.config.id, route)
-            for facility in available
-            if (route := self.roads.shortest(incident.node_id, facility.config.node_id))
-            is not None
-        ]
-        if not destinations:
-            return "facility_unreachable"
-
-        approach_minutes, team_id, approach = min(approaches)
-        onward_minutes, facility_id, onward = min(destinations)
-        if (
-            self.minute + approach_minutes + onward_minutes
-            > self.scenario.horizon_minutes
-        ):
-            return "horizon"
-        return Assignment(
-            incident,
-            team_id,
-            facility_id,
-            self.teams[team_id].node_id,
+    def _snapshot(self) -> PlanningSnapshot:
+        return PlanningSnapshot(
             self.minute,
-            approach,
-            onward,
+            self.scenario.horizon_minutes,
+            self.scenario.seed,
+            self.pending,
+            self.teams,
+            self.facilities,
+            frozenset(self.active),
+            self.edges,
+            self.roads.closed,
         )
 
-    def _plan(self) -> None:
-        queue = sorted(
+    def _queue(self) -> list[Incident]:
+        return sorted(
             self.pending.values(),
             key=lambda incident: (
                 URGENCY[incident.urgency],
@@ -315,26 +256,116 @@ class Simulation:
                 incident.id,
             ),
         )
-        for incident in queue:
-            candidate = self._select(incident)
-            if not isinstance(candidate, Assignment):
-                self.reasons[incident.id] = candidate
+
+    def _start(self, candidate: TripCandidate) -> bool:
+        incident = self.pending.pop(candidate.incident_id)
+        assignment = Assignment(
+            incident,
+            candidate.team_id,
+            candidate.facility_id,
+            self.teams[candidate.team_id].node_id,
+            self.minute,
+            candidate.approach,
+            candidate.onward,
+        )
+        self.facilities[assignment.facility_id].reserved += incident.demand
+        self.active[assignment.team_id] = assignment
+        self._record(
+            "assignment_started",
+            **self._assignment_details(assignment),
+            approach_edges=assignment.approach.edge_ids,
+            onward_edges=assignment.onward.edge_ids,
+            reached_minute=assignment.reached_minute,
+            complete_minute=assignment.complete_minute,
+        )
+        if assignment.reached_minute == self.minute:
+            self._reach(assignment)
+        if assignment.complete_minute == self.minute:
+            self._complete(assignment)
+            return True
+        return False
+
+    def _plan_nearest(self) -> None:
+        for incident in self._queue():
+            options = eligible_routes(self._snapshot(), self.roads, incident)
+            if not isinstance(options, IncidentOptions):
+                self.reasons[incident.id] = options
                 continue
-            del self.pending[incident.id]
-            self.facilities[candidate.facility_id].reserved += incident.demand
-            self.active[candidate.team_id] = candidate
-            self._record(
-                "assignment_started",
-                **self._assignment_details(candidate),
-                approach_edges=candidate.approach.edge_ids,
-                onward_edges=candidate.onward.edge_ids,
-                reached_minute=candidate.reached_minute,
-                complete_minute=candidate.complete_minute,
+            approach, onward = options.approaches[0], options.destinations[0]
+            self._start(
+                TripCandidate(
+                    incident.id,
+                    approach.identifier,
+                    onward.identifier,
+                    approach.route,
+                    onward.route,
+                )
             )
-            if candidate.reached_minute == self.minute:
-                self._reach(candidate)
-            if candidate.complete_minute == self.minute:
-                self._complete(candidate)
+
+    def _plan_optimized(self) -> None:
+        from .optimizer import solve_batch
+
+        # Only repeat this tick when a zero-minute trip freed a team.
+        while self.pending:
+            snapshot = self._snapshot()
+            eligible = []
+            for incident in self._queue():
+                options = eligible_routes(snapshot, self.roads, incident)
+                if isinstance(options, IncidentOptions):
+                    eligible.append(options)
+                    self.reasons[incident.id] = "not_selected"
+                else:
+                    self.reasons[incident.id] = options
+
+            options = tuple(eligible)
+            result = solve_batch(snapshot, options)
+            candidates = result.candidates
+            issues = validate_candidates(snapshot, candidates)
+            fallback = None
+            repair = None
+            if issues:
+                fallback = "invalid_candidate"
+            elif (eligible or result.candidates) and result.status not in {
+                "optimal",
+                "feasible",
+            }:
+                fallback = result.status
+            elif eligible and not result.candidates:
+                fallback = "empty_solution"
+            elif candidates:
+                candidates, repair = repair_dead_end(
+                    snapshot, self.roads, options, candidates
+                )
+                if repair is not None:
+                    issues = validate_candidates(snapshot, candidates)
+                    if issues:
+                        fallback = "invalid_candidate"
+            self._record(
+                "optimizer_decision",
+                status=result.status,
+                eligible_incidents=len(eligible),
+                accepted_assignments=0 if fallback else len(candidates),
+                fallback_reason=fallback,
+                validation_issues=[asdict(item) for item in issues],
+                dead_end_repair=asdict(repair)
+                if repair is not None and not fallback
+                else None,
+            )
+            if fallback:
+                self._plan_nearest()
+                return
+            released = False
+            for candidate in candidates:
+                if self._start(candidate):
+                    released = True
+            if not released:
+                return
+
+    def _plan(self) -> None:
+        if self.strategy == OPTIMIZED_STRATEGY:
+            self._plan_optimized()
+        else:
+            self._plan_nearest()
 
     def run(self) -> RunResult:
         for minute in range(self.scenario.horizon_minutes + 1):
@@ -355,6 +386,7 @@ class Simulation:
 
         for incident in sorted(self.pending.values(), key=lambda incident: incident.id):
             reason = self.reasons[incident.id]
+            first_response = self.first_responses.get(incident.id)
             self.outcomes[incident.id] = IncidentOutcome(
                 incident.id,
                 incident.arrival_minute,
@@ -362,25 +394,30 @@ class Simulation:
                 incident.demand,
                 status="unserved",
                 reason=reason,
+                first_response_minute=first_response,
+                response_delay_minutes=(
+                    None
+                    if first_response is None
+                    else first_response - incident.arrival_minute
+                ),
             )
             self._record("incident_unserved", incident_id=incident.id, reason=reason)
 
         outcomes = tuple(
             self.outcomes[identifier] for identifier in sorted(self.outcomes)
         )
+        served = tuple(outcome for outcome in outcomes if outcome.status == "served")
         delays = sorted(
             outcome.response_delay_minutes
-            for outcome in outcomes
+            for outcome in served
             if outcome.response_delay_minutes is not None
         )
         summary = RunSummary(
             total_incidents=len(outcomes),
-            served_incidents=len(delays),
-            unserved_incidents=len(outcomes) - len(delays),
+            served_incidents=len(served),
+            unserved_incidents=len(outcomes) - len(served),
             eligible_demand=sum(outcome.demand for outcome in outcomes),
-            served_demand=sum(
-                outcome.demand for outcome in outcomes if outcome.status == "served"
-            ),
+            served_demand=sum(outcome.demand for outcome in served),
             median_response_minutes=median(delays) if delays else None,
             p90_response_minutes=delays[ceil(0.9 * len(delays)) - 1]
             if delays
@@ -389,5 +426,5 @@ class Simulation:
         return RunResult(summary, outcomes, tuple(self.timeline))
 
 
-def run_simulation(scenario: Scenario) -> RunResult:
-    return Simulation(scenario).run()
+def run_simulation(scenario: Scenario, strategy: Strategy = STRATEGY) -> RunResult:
+    return Simulation(scenario, strategy).run()

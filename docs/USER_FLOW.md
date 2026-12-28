@@ -13,6 +13,12 @@
 2. Open `results.csv` for incident outcomes or `results.json` for the event timeline, interruptions and summary. Inspect `manifest.json` for reproducibility metadata.
 3. Copy and vary the scenario to test another closure or resource change. Pass the file to `run` and select a new output directory. Existing runs stay intact.
 
+## Phase 2: compare strategies
+
+1. Run `python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2`.
+2. Open `comparison.json` for matched summaries, deltas and solver/fallback counts. The two subfolders retain the complete run artifacts.
+3. Inspect `ortools/results.json` for per-tick solver and validator decisions. Use the matching manifests to verify both strategies ran on the same inputs. For an optimizer-only run use `run --strategy ortools` and a new output directory.
+
 ## Planned research workspace
 
 | View | Actions | Output |
