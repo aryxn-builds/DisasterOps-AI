@@ -14,4 +14,8 @@ A researcher opens the default workbench or uses the offline CLI. The catalogue 
 
 ## Implemented Phase 2
 
-At a planning tick, compute eligible directed route options for pending incidents. CP-SAT selects a batch subject to availability, care level, capacity and horizon. Independently check the batch and any one-way dead-end repair before reserving capacity. Reject invalid batches as a whole and record fallback to nearest reachable when a usable solver plan is unavailable. Use `compare` for paired exports with independent run state and the same seed. Agent advice and hosted comparison idempotency belong to later phases. See [Phase 2 architecture](PHASE_2_ARCHITECTURE.md) and [Benchmark report](BENCHMARK_REPORT.md).
+At a planning tick, compute eligible directed route options for pending incidents. CP-SAT selects a batch subject to availability, care level, capacity and horizon. Independently check the batch and any one-way dead-end repair before reserving capacity. Reject invalid batches as a whole and record fallback to nearest reachable when a usable solver plan is unavailable. Use `compare` for paired exports with independent run state and the same seed. See [Phase 2 architecture](PHASE_2_ARCHITECTURE.md) and [Benchmark report](BENCHMARK_REPORT.md).
+
+## Implemented Phase 3
+
+At each eligible planning tick, the advisory graph can assess synthetic observations against the current snapshot, summarize eligible routes and recommend a bounded priority change. Validated priorities enter the existing optimizer objective. Invalid or unavailable advice leaves the baseline priorities in place. The engine still validates proposed assignments as a batch. Retain the observation input and provider trace so fixture and live runs can be analyzed separately. See [AI architecture](AI_ARCHITECTURE.md).

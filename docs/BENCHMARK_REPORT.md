@@ -1,5 +1,11 @@
 # Simulator benchmark report
 
+## Phase 3 fixture comparison
+
+Ran `python -m disasterops.simulator compare --include-agent --output-dir artifacts/flood-v1-phase3` on Flood v1, seed 42, using the bundled observation sidecar. All three runs served 15 of 20 incidents and 29 of 37 demand units. Median first-response delay was 14 minutes for nearest reachable, 14 for OR-Tools and 13 for agent-assisted fixture. P90 was 63, 28 and 28 minutes, respectively. Six advisory stages accepted fixture output and three ticks used raised planning priorities. The agent-assisted optimizer recorded zero rejected batches and fallbacks. The automated replay matched all 14 files byte-for-byte.
+
+The active suite passed 53 tests. Provider timeout, quota, failover and request envelopes were covered using mocks. No live model measurements were taken. These results measure one fixture strategy under the supplied synthetic observations.
+
 ## Phase 1 and 2 recheck
 
 Ran `python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2-recheck` with baseline and optimizer revision 2. Flood v1 still serves 15 of 20 incidents and 29 of 37 demand units in both strategies. Served median response is 14 minutes for both, with p90 of 63 for nearest reachable and 28 for OR-Tools. The optimizer reported 15 optimal batches, 19 ticks with no feasible assignment, and zero fallbacks, rejected batches or repairs. The automated replay matched all nine files byte-for-byte.

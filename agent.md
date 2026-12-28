@@ -8,8 +8,9 @@ DisasterOps AI is now a **local-first multi-agent disaster simulation research p
 - `disasterops/simulator/schema.py` owns the version 1 synthetic scenario contract and cross-record validation. `fixtures/flood-v1.json` is the small benchmark fixture.
 - `disasterops/simulator/api.py` serves the bundled catalogue, scenario, JSON Schema and validation endpoint under `/api/v1/sim`.
 - `python -m disasterops.simulator run --output-dir artifacts/flood-v1` runs the Phase 1 baseline. `engine.py` coordinates the simulated minute clock and nearest-reachable assignment, `routing.py` handles directed open roads and `exports.py` writes four deterministic artifacts to a new directory.
-- Phase 2 adds `run --strategy ortools` and `compare`. `planning.py` shares route eligibility across strategies, `optimizer.py` solves bounded CP-SAT batches and `candidate_validation.py` verifies proposals independently before use. Both runs use the same scenario hash and seed. Phase 3 adds agent advice.
+- Phase 2 adds `run --strategy ortools` and `compare`. `planning.py` shares route eligibility across strategies, `optimizer.py` solves bounded CP-SAT batches and `candidate_validation.py` verifies proposals independently before use. Both runs use the same scenario hash and seed.
 - Before Phase 3, the shared parser now rejects duplicate JSON properties, both strategies preserve first contact through interruptions, and `dead_end.py` can revise one assignment to avoid stranding a pending incident. See [recheck results](docs/BENCHMARK_REPORT.md#phase-1-and-2-recheck) and the [export contract](docs/DATA_SCHEMA.md).
+- Phase 3 adds `run --strategy agent-assisted` and `compare --include-agent`. `agents.py` owns observation validation, the LangGraph workflow and the priority contract. `agent_providers.py` owns optional live adapters and call limits. Fixture is the offline default. The solver and candidate validator still control allocations. See [AI architecture](docs/AI_ARCHITECTURE.md).
 
 ## Where to find decisions
 

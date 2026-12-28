@@ -33,6 +33,24 @@ The optimizer exports the same four run files. Its manifest adds `optimizer_vers
 
 `compare` writes both run directories, `nearest-reachable/` and `ortools/`, plus `comparison.json`. The summary contains scenario ID and seed, both strategy summaries, signed OR-Tools-minus-baseline deltas, solver status counts, and counts for fallback, rejected batches and applied `dead_end_repairs`. Missing delay deltas are null. Match both manifests' scenario hashes for paired analysis.
 
+## Phase 3 observations and agent trace
+
+A separate UTF-8 JSON file supplies up to 256 synthetic observations within 64 KiB. Use `--observations` when running a custom scenario with assistance. The bundled Flood v1 run uses [its packaged sidecar](../disasterops/simulator/fixtures/flood-v1-observations.json). With no observations, the advisor keeps the original priorities.
+
+```json
+{
+  "schema_version": 1,
+  "scenario_id": "flood-v1",
+  "observations": [
+    {"id": "obs-01", "incident_id": "incident-03", "minute": 5, "urgency": "urgent"}
+  ]
+}
+```
+
+Each ID is unique within the sidecar. An observation references an existing incident and a minute from its arrival through the scenario horizon. Urgency allows `routine`, `urgent`, `critical` or `null` for an unresolved report. Unknown fields and duplicate JSON properties are rejected.
+
+The `agent-assisted` run adds normalized `observations.json` and an `agent` manifest object with graph version, configured mode and models, evidence hash and call budget. Its `agent_decision` timeline entries record snapshot ID, stale or conflicting evidence, route assessments, provider attempts and effective planning priorities with cited evidence IDs. Existing incident output fields carry the original scenario urgency. `compare --include-agent` adds the third run and its deltas against `ortools`, with separate agent stage and optimizer counts.
+
 ## Planned Neon PostgreSQL schema
 
 Use an isolated `simulator` schema on Neon. The Phase 0 simulator writes no database rows and has no Alembic revision. The legacy `0001_phase0` migration is for the historical SOS prototype.

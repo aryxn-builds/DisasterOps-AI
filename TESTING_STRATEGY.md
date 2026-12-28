@@ -35,6 +35,16 @@ python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2
 
 Check that a known small case reaches its optimum, reservations stay within aggregate capacity, corrupted or conflicting batches are rejected, and a forced solver timeout uses the recorded fallback. One-way regression cases exercise visit reordering, an alternate facility, shared facility capacity and insufficient time for both trips. Compare both Flood v1 runs and replay all artifacts byte-for-byte. Keep one-scenario timing evidence separate from the research cohort. [Benchmark report](docs/BENCHMARK_REPORT.md)
 
+## Phase 3 checks
+
+```powershell
+python -m pytest -q tests/test_agents.py
+python -m disasterops.simulator run --strategy agent-assisted --output-dir artifacts/flood-v1-agent-assisted
+python -m disasterops.simulator compare --include-agent --output-dir artifacts/flood-v1-phase3
+```
+
+Verify there are three results directories and that the comparison and all 13 run files replay byte-for-byte in fixture mode. The tests check that a bounded priority changes an allocation while safety constraints still apply, absent or conflicting evidence cannot raise priorities, and stale snapshots, invented IDs, malformed JSON, quota, timeout and missing configuration fall back. Wire tests use mocked HTTP responses. Keep live smoke measurements separate and use an explicitly authorized provider.
+
 ## Later phases
 
 Check reproducible event ordering, directed routes, blocked roads, unavailable teams, capacity, infeasibility and independently validated solver output. Test agent IDs, stale inputs, missing provider settings, fabricated output, timeout and fallback. Use paired seeds, identical hard constraints and versioned inputs. Test high-level Scenarios–Run–Results browser flows when the React UI exists. Hosted checks cover private access, bounded work, quota/cold-start behavior and recovery.

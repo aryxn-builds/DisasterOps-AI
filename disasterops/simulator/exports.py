@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import csv
 import io
 import json
@@ -6,10 +8,12 @@ from contextlib import suppress
 from dataclasses import asdict, fields
 from hashlib import sha256
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import networkx as nx
 
 from .engine import (
+    AGENT_STRATEGY,
     BASELINE_VERSION,
     OPTIMIZED_STRATEGY,
     STRATEGY,
@@ -18,6 +22,9 @@ from .engine import (
     Strategy,
 )
 from .schema import Scenario
+
+if TYPE_CHECKING:
+    from .agents import AgentAdvisor
 
 
 def _json(value: dict) -> str:
@@ -44,7 +51,10 @@ def _csv(incidents: tuple[IncidentOutcome, ...]) -> str:
 
 
 def _run_documents(
-    scenario: Scenario, run: RunResult, strategy: Strategy
+    scenario: Scenario,
+    run: RunResult,
+    strategy: Strategy,
+    agent: AgentAdvisor | None = None,
 ) -> dict[str, str]:
     snapshot = scenario.model_dump(mode="json")
     canonical = json.dumps(
@@ -60,17 +70,24 @@ def _run_documents(
         "baseline_version": BASELINE_VERSION,
         "networkx_version": nx.__version__,
     }
-    if strategy == OPTIMIZED_STRATEGY:
+    if strategy in (OPTIMIZED_STRATEGY, AGENT_STRATEGY):
         from .optimizer import OPTIMIZER_VERSION, solver_manifest
 
         manifest["optimizer_version"] = OPTIMIZER_VERSION
         manifest["solver"] = solver_manifest()
-    return {
+    if agent is not None:
+        manifest["agent"] = agent.manifest()
+    documents = {
         "scenario.json": _json(snapshot),
         "manifest.json": _json(manifest),
         "results.json": _json(asdict(run)),
         "results.csv": _csv(run.incidents),
     }
+    if agent is not None:
+        documents["observations.json"] = _json(
+            agent.observations.model_dump(mode="json")
+        )
+    return documents
 
 
 def _write_documents(destination: Path, documents: dict[str, str]) -> None:
@@ -99,31 +116,21 @@ def _write_documents(destination: Path, documents: dict[str, str]) -> None:
 
 
 def export_run(
-    destination: Path, scenario: Scenario, run: RunResult, strategy: Strategy = STRATEGY
+    destination: Path,
+    scenario: Scenario,
+    run: RunResult,
+    strategy: Strategy = STRATEGY,
+    *,
+    agent: AgentAdvisor | None = None,
 ) -> None:
-    _write_documents(destination, _run_documents(scenario, run, strategy))
+    _write_documents(destination, _run_documents(scenario, run, strategy, agent))
 
 
-def export_comparison(
-    destination: Path, scenario: Scenario, baseline: RunResult, optimized: RunResult
-) -> dict:
-    base_summary = asdict(baseline.summary)
-    optimized_summary = asdict(optimized.summary)
+def _optimizer_counts(run: RunResult) -> dict:
     decisions = [
-        event.details
-        for event in optimized.timeline
-        if event.type == "optimizer_decision"
+        event.details for event in run.timeline if event.type == "optimizer_decision"
     ]
-    comparison = {
-        "scenario_id": scenario.id,
-        "seed": scenario.seed,
-        "strategies": {STRATEGY: base_summary, OPTIMIZED_STRATEGY: optimized_summary},
-        "delta_ortools_minus_nearest_reachable": {
-            key: value - base_summary[key]
-            if value is not None and base_summary[key] is not None
-            else None
-            for key, value in optimized_summary.items()
-        },
+    return {
         "solver_status_counts": dict(Counter(item["status"] for item in decisions)),
         "fallback_count": sum(
             item["fallback_reason"] is not None for item in decisions
@@ -133,7 +140,37 @@ def export_comparison(
             item["dead_end_repair"] is not None for item in decisions
         ),
     }
-    documents = {"comparison.json": _json(comparison)}
+
+
+def _delta(current: dict, reference: dict) -> dict:
+    return {
+        key: value - reference[key]
+        if value is not None and reference[key] is not None
+        else None
+        for key, value in current.items()
+    }
+
+
+def export_comparison(
+    destination: Path,
+    scenario: Scenario,
+    baseline: RunResult,
+    optimized: RunResult,
+    *,
+    assisted: tuple[RunResult, AgentAdvisor] | None = None,
+) -> dict:
+    base_summary = asdict(baseline.summary)
+    optimized_summary = asdict(optimized.summary)
+    comparison = {
+        "scenario_id": scenario.id,
+        "seed": scenario.seed,
+        "strategies": {STRATEGY: base_summary, OPTIMIZED_STRATEGY: optimized_summary},
+        "delta_ortools_minus_nearest_reachable": _delta(
+            optimized_summary, base_summary
+        ),
+        **_optimizer_counts(optimized),
+    }
+    documents = {}
     for strategy, result in ((STRATEGY, baseline), (OPTIMIZED_STRATEGY, optimized)):
         documents.update(
             {
@@ -141,5 +178,46 @@ def export_comparison(
                 for name, contents in _run_documents(scenario, result, strategy).items()
             }
         )
+    if assisted is not None:
+        result, agent = assisted
+        agent_summary = asdict(result.summary)
+        decisions = [
+            event for event in result.timeline if event.type == "agent_decision"
+        ]
+        attempts = [
+            attempt for event in decisions for attempt in event.details["attempts"]
+        ]
+        comparison["strategies"][AGENT_STRATEGY] = agent_summary
+        comparison["delta_agent_assisted_minus_ortools"] = _delta(
+            agent_summary, optimized_summary
+        )
+        comparison["agent"] = {
+            "requested_mode": agent.mode,
+            "accepted_stages_by_provider": dict(
+                Counter(
+                    item["provider"]
+                    for item in attempts
+                    if item["status"] == "accepted"
+                )
+            ),
+            "fallback_stages": sum(item["status"] == "fallback" for item in attempts),
+            "ticks_with_priority_changes": len(
+                {
+                    event.minute
+                    for event in decisions
+                    if event.details["effective_priorities"]
+                }
+            ),
+            "optimizer": _optimizer_counts(result),
+        }
+        documents.update(
+            {
+                f"{AGENT_STRATEGY}/{name}": contents
+                for name, contents in _run_documents(
+                    scenario, result, AGENT_STRATEGY, agent
+                ).items()
+            }
+        )
+    documents["comparison.json"] = _json(comparison)
     _write_documents(destination, documents)
     return comparison

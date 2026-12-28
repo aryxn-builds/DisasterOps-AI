@@ -19,6 +19,12 @@
 2. Open `comparison.json` for matched summaries, deltas and solver/fallback counts. The two subfolders retain the complete run artifacts.
 3. Inspect `ortools/results.json` for per-tick solver and validator decisions. Use the matching manifests to verify both strategies ran on the same inputs. For an optimizer-only run use `run --strategy ortools` and a new output directory.
 
+## Phase 3: compare with agent assistance
+
+1. Run `python -m disasterops.simulator compare --include-agent --output-dir artifacts/flood-v1-phase3`. The bundled synthetic observations and fixture adapter work offline.
+2. Open `comparison.json` for all three summaries and deltas. In `agent-assisted/results.json`, inspect evidence flags, effective planning priorities and provider stage outcomes. The agent run also exports its observation sidecar.
+3. Supply `--observations` with a custom scenario to vary the evidence. Use `run --strategy agent-assisted` to run only the assisted strategy. See [provider settings](AI_ARCHITECTURE.md#provider-modes-and-fallback) for optional model experiments.
+
 ## Planned research workspace
 
 | View | Actions | Output |

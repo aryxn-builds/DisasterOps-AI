@@ -22,11 +22,14 @@ See [Phase 1 architecture](PHASE_1_ARCHITECTURE.md) for the engine design and ex
 
 The simulator uses [shared planning rules](../disasterops/simulator/planning.py) and a bounded [OR-Tools solver](../disasterops/simulator/optimizer.py). The engine [independently validates](../disasterops/simulator/candidate_validation.py) the solver batch and any [one-way dead-end repair](../disasterops/simulator/dead_end.py) before applying it. The CLI runs both strategies on a shared scenario with independent state and emits a paired comparison. See [Phase 2 architecture](PHASE_2_ARCHITECTURE.md).
 
+## Implemented Phase 3
+
+The CLI can run an [advisory graph](AI_ARCHITECTURE.md) between route eligibility and CP-SAT. It reads a synthetic observation sidecar and a frozen view of eligible options. Its validated output can adjust the solver's priority weights. Execution and independent feasibility validation remain in the engine.
+
 ## Future components
 
 | Component | Responsibility |
 | --- | --- |
-| Agent graph | Read snapshots, return constrained advice, validate references and log selected provider and model. |
 | Presentation | Local browser workbench now. Next.js, TypeScript and three simulator views planned. |
 | Storage | Local JSON/CSV for portable experiments. Optional Neon for hosted versions and run results. |
 | Hosted trust boundary | Vercel Auth, server-side proxy, authenticated Render API and TLS to Neon. Official deployment remains elective. |

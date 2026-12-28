@@ -13,6 +13,7 @@ Record reproducible findings here with ID, affected surface, status, fix or deci
 | SIM-T02 | Agent modes and hosted persistence/access controls are planned. | They are not enabled on the default application. Phase 3/6. |
 | SIM-T03 | Existing dependencies emit a FastAPI TestClient HTTPX deprecation warning in this environment. | Keep dependency change separate; record any affected behavior in [Testing strategy](../TESTING_STRATEGY.md). |
 | SIM-T04 | The earlier sandbox denied access to legacy Alembic and pg8000 dependencies. | Historical legacy PostgreSQL run was blocked. The simulator runtime and active suite now exclude these archived dependencies. |
+| SIM-T05 | Live model behavior and quota depend on the selected provider and account configuration. | Phase 3 transport and fallback were verified with mocked responses. Live Ollama, Grok and Gemini runs remain unverified. See [the fixture benchmark](BENCHMARK_REPORT.md#phase-3-fixture-comparison). |
 
 Historical fixes and known limitations, including the earlier browser SOS recovery work, are in [the SOS archive](legacy/README.md). The simulator's measured validation costs and unrun research metrics are in the [Benchmark report](BENCHMARK_REPORT.md).
 
