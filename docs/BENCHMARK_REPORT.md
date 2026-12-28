@@ -1,5 +1,15 @@
 # Simulator benchmark report
 
+## Phase 4 workbench verification
+
+The Next.js production build, TypeScript check and full Python suite passed. The suite ran 60 tests, including three browser-run API regressions and four Chromium checks. Flood v1 results in the workbench matched CLI fixture behavior. The browser checks covered scenario validation, timed event editing, directed closures in replay, decision evidence, CSV export, and history after reload. The populated results table scrolled within its own region at 320 px. Keyboard landmark and screen navigation were checked at 320 and 768 px. This verifies the interactive workflow. The paired research cohort remains a Phase 5 deliverable.
+
+### Pre-Phase 5 recheck
+
+After fixing the seven workbench audit findings, all 65 tests passed. The Next.js production build, TypeScript check and Ruff checks passed. An unchanged Flood v1 clone retained all six synthetic observations, three priority changes and a 13-minute median response in fixture mode. Chrome and Edge at 390 px each matched all 12 scenario, manifest, result and CSV downloads against their browser run responses. Both reopened the recorded timeline after reload without a new run and showed the minute 37 interruption for Incident 08. The nine Phase 2 CLI files matched the historical baseline, and the 14 three-strategy CLI files replayed byte-for-byte.
+
+The combined Phase 3 and Phase 4 suite passed 99 tests after applying the workbench to the base containing PR #2. The Next.js build and TypeScript check passed. All Phase 2, Phase 3 fixture, and Phase 3 rules CLI exports matched the published Phase 3 baseline byte-for-byte.
+
 ## Phase 3 PR hardening recheck
 
 Compared the original PR head `f3bffe7` with revision 2 on the bundled Flood v1 scenario, seed 42, using Python 3.14.4. All cohorts served 15 of 20 incidents and 29 of 37 demand units.

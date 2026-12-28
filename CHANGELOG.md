@@ -9,6 +9,8 @@
 - Preserved first contact through interrupted trips, rejected duplicate JSON properties in CLI and HTTP inputs, and added a validated one-way dead-end repair to the optimizer. Run manifests now identify baseline and optimizer revision 2.
 - Added Phase 3 LangGraph incident, resource and coordination stages, a synthetic evidence sidecar, bounded priority overrides and three-strategy CLI exports. Fixture mode runs offline. Optional Ollama, Gemini and Grok adapters use traced deterministic fallback.
 - Hardened Phase 3 evidence binding, provider credential and response handling, per-simulation budgets and advisory stage validation. Added the matched rules cohort, pinned direct dependencies and offline CI checks.
+- Added the Phase 4 browser workbench with scenario versions, multi-strategy runs, road graph and timeline replay, decision trace, local history and JSON/CSV downloads.
+- Fixed the seven Phase 4 audit findings. Variants preserve evidence and timed edits. The workbench reopens saved replays, displays interruptions and parallel roads correctly, and validates uploaded file encoding without blocking runs that exclude agent assistance.
 - Reorganized the active handover around simulator requirements, workflow, technical architecture, AI design, schema, security, evidence and phase gates.
 
 ## Historical SOS prototype

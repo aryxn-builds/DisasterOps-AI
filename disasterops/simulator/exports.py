@@ -31,7 +31,7 @@ def _json(value: dict) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
-def _csv(incidents: tuple[IncidentOutcome, ...]) -> str:
+def result_csv(incidents: tuple[IncidentOutcome, ...]) -> str:
     file = io.StringIO(newline="")
     writer = csv.DictWriter(
         file,
@@ -50,12 +50,12 @@ def _csv(incidents: tuple[IncidentOutcome, ...]) -> str:
     return file.getvalue()
 
 
-def _run_documents(
+def run_manifest(
     scenario: Scenario,
     run: RunResult,
     strategy: Strategy,
     agent: AgentAdvisor | None = None,
-) -> dict[str, str]:
+) -> dict:
     snapshot = scenario.model_dump(mode="json")
     canonical = json.dumps(
         snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -79,11 +79,20 @@ def _run_documents(
         manifest["agent"] = agent.manifest(
             live_calls_attempted=_live_calls_attempted(run)
         )
+    return manifest
+
+
+def _run_documents(
+    scenario: Scenario,
+    run: RunResult,
+    strategy: Strategy,
+    agent: AgentAdvisor | None = None,
+) -> dict[str, str]:
     documents = {
-        "scenario.json": _json(snapshot),
-        "manifest.json": _json(manifest),
+        "scenario.json": _json(scenario.model_dump(mode="json")),
+        "manifest.json": _json(run_manifest(scenario, run, strategy, agent)),
         "results.json": _json(asdict(run)),
-        "results.csv": _csv(run.incidents),
+        "results.csv": result_csv(run.incidents),
     }
     if agent is not None:
         documents["observations.json"] = _json(

@@ -6,7 +6,7 @@ Start with [Agent handover](../agent.md) and [Roadmap](ROADMAP.md). Status label
 | --- | --- |
 | [Project context](PROJECT_CONTEXT.md) and [Roadmap](ROADMAP.md) | Research scope, dependencies and phase gates |
 | [Requirements](REQUIREMENTS.md), [System design](SYSTEM_DESIGN.md) and [User flow](USER_FLOW.md) | Acceptance criteria, workflows and UI behavior |
-| [Architecture](ARCHITECTURE.md), [Phase 1 architecture](PHASE_1_ARCHITECTURE.md), [Phase 2 architecture](PHASE_2_ARCHITECTURE.md) and [AI architecture](AI_ARCHITECTURE.md) | Components, trust boundaries, agents and fallbacks |
+| [Architecture](ARCHITECTURE.md), [Phase 1 architecture](PHASE_1_ARCHITECTURE.md), [Phase 2 architecture](PHASE_2_ARCHITECTURE.md), [AI architecture](AI_ARCHITECTURE.md) and [Phase 4 architecture](PHASE_4_ARCHITECTURE.md) | Components, trust boundaries, agents, fallbacks and browser workbench |
 | [Data schema](DATA_SCHEMA.md) and [API contracts](API_CONTRACTS.md) | Implemented file/API schema and proposed Neon model |
 | [Guardrails](GUARDRAILS.md), [Security](SECURITY.md) and [Deployment](DEPLOYMENT.md) | Synthetic-only operation, security and optional private hosting |
 | [Benchmark report](BENCHMARK_REPORT.md) and [Bug and technical report](BUG_AND_TECHNICAL_REPORT.md) | Actual evidence, measurement procedure and known findings |

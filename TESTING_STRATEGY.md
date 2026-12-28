@@ -47,6 +47,24 @@ Verify there are three results directories and that the comparison and all 13 ru
 
 `tests/test_agent_hardening.py` covers direct evidence validation, malformed credentials, secret-bearing metadata, independent concurrent budgets, cross-stage replies and bounded gzip. Run paired `LLM_MODE=fixture` and `LLM_MODE=rules` comparisons with the same observations and fresh output directories. The read-only GitHub Actions workflow runs pytest, Ruff, compileall and pip check on Python 3.11 and 3.14 with hosted providers disabled.
 
+## Phase 4 checks
+
+```powershell
+$env:NEXT_TELEMETRY_DISABLED = '1'
+npm --prefix frontend ci
+npm --prefix frontend run build
+npm --prefix frontend run typecheck
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+python -m pytest -q
+```
+
+`tests/test_browser_runs.py` checks the local API, duplicate properties, bounds, foreign origins, deterministic results and fixture-only behavior. `tests/test_workbench_browser.py` starts a disposable loopback server and drives the built UI with Chromium. It covers import errors, timed road and capacity variants, comparison, closure replay, evidence trace, CSV download, persistence across reload, failed runs and keyboard navigation at 320 and 768 px. Build the frontend before running the Chromium tests. The workbench has no external asset requests in the tested flow.
+
+The pre-Phase 5 regressions check new and legacy Flood variants with inherited evidence, saving an open timed event edit, disabling assistance after an invalid upload, strict UTF-8 imports, reopening a saved replay without a run request, clearing interrupted routes and rendering parallel closed and open paths separately.
+
+The workbench CI job builds and type-checks the static frontend and runs the local run API and browser suites with Chromium. See the [Simulator CI workflow](.github/workflows/simulator-ci.yml).
+
 ## Later phases
 
 Check reproducible event ordering, directed routes, blocked roads, unavailable teams, capacity, infeasibility and independently validated solver output. Test agent IDs, stale inputs, missing provider settings, fabricated output, timeout and fallback. Use paired seeds, identical hard constraints and versioned inputs. Test high-level Scenarios–Run–Results browser flows when the React UI exists. Hosted checks cover private access, bounded work, quota/cold-start behavior and recovery.

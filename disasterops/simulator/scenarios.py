@@ -21,11 +21,13 @@ _FIELD_NAMES = frozenset(
 )
 
 
-def _check_keys(value: object, location: tuple[str | int, ...] = ()) -> None:
+def _check_keys(
+    value: object, fields: frozenset[str], location: tuple[str | int, ...] = ()
+) -> None:
     if isinstance(value, _ObjectPairs):
         seen: set[str] = set()
         for key, child in value:
-            child_location = (*location, key if key in _FIELD_NAMES else "<unknown>")
+            child_location = (*location, key if key in fields else "<unknown>")
             if key in seen:
                 raise ValidationError.from_exception_data(
                     "Scenario",
@@ -36,23 +38,29 @@ def _check_keys(value: object, location: tuple[str | int, ...] = ()) -> None:
                     ],
                 )
             seen.add(key)
-            _check_keys(child, child_location)
+            _check_keys(child, fields, child_location)
     elif isinstance(value, list):
         for index, child in enumerate(value):
-            _check_keys(child, (*location, index))
+            _check_keys(child, fields, (*location, index))
 
 
-def parse_scenario(raw: bytes | bytearray) -> Scenario:
-    """Reject ambiguous object keys before running strict scenario validation."""
+def check_json_keys(
+    raw: bytes | bytearray, extra_fields: frozenset[str] = frozenset()
+) -> None:
     try:
         parsed = json.loads(
             raw.decode("utf-8"), object_pairs_hook=_ObjectPairs, parse_int=str
         )
-        _check_keys(parsed)
+        _check_keys(parsed, _FIELD_NAMES | extra_fields)
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         raise ValidationError.from_exception_data(
             "Scenario", [issue("json_invalid", "Invalid JSON")]
         ) from None
+
+
+def parse_scenario(raw: bytes | bytearray) -> Scenario:
+    """Reject ambiguous object keys before running strict scenario validation."""
+    check_json_keys(raw)
     return Scenario.model_validate_json(raw)
 
 
