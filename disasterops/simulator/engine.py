@@ -119,11 +119,9 @@ class Simulation:
             raise ValueError(
                 "Agent assistance requires an advisor and the agent-assisted strategy"
             )
-        if agent is not None and agent.observations.scenario_id != scenario.id:
-            raise ValueError("Agent observations do not match the scenario ID")
         self.scenario = scenario
         self.strategy = strategy
-        self.agent = agent
+        self.agent = agent.for_simulation(scenario) if agent is not None else None
         self.roads = RoadNetwork(scenario.nodes, scenario.edges)
         self.edges = {edge.id: edge for edge in scenario.edges}
         self.teams = {

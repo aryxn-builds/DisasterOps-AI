@@ -1,5 +1,6 @@
 import json
 import os
+from dataclasses import dataclass, field
 from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
@@ -12,14 +13,16 @@ from pydantic import BaseModel, ConfigDict, Field
 from .agent_providers import (
     LIVE_CALL_LIMIT,
     MODES,
+    Endpoint,
     ProviderFailure,
     configured_endpoints,
+    decode_agent_json,
 )
 from .planning import IncidentOptions, PlanningSnapshot
 from .scenarios import BUNDLED_SCENARIOS
 from .schema import Identifier, Minute, Scenario, Urgency
 
-AGENT_VERSION = 1
+AGENT_VERSION = 2
 EVIDENCE_MAX_AGE = 30
 MAX_RECOMMENDATIONS = 12
 MAX_REFERENCES = 8
@@ -32,7 +35,13 @@ NEXT_URGENCY: dict[Urgency, Urgency] = {"routine": "urgent", "urgent": "critical
 
 
 class AgentRecord(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        frozen=True,
+        revalidate_instances="always",
+        hide_input_in_errors=True,
+    )
 
 
 class Observation(AgentRecord):
@@ -96,17 +105,6 @@ class AgentState(TypedDict, total=False):
     attempts: list[Attempt]
 
 
-def _unique_keys(pairs: list[tuple[str, object]]) -> dict:
-    result = dict(pairs)
-    if len(result) != len(pairs):
-        raise ValueError("Duplicate JSON property")
-    return result
-
-
-def _check_json(raw: bytes | str) -> None:
-    json.loads(raw, object_pairs_hook=_unique_keys, parse_int=str)
-
-
 def _digest(data: object) -> str:
     payload = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return sha256(payload.encode("utf-8")).hexdigest()
@@ -120,10 +118,19 @@ def load_observations(scenario: Scenario, path: Path | None) -> Observations:
     if len(raw) > MAX_OBSERVATION_BYTES:
         raise ValueError("Observations exceed the 64 KiB limit")
     try:
-        _check_json(raw)
+        decode_agent_json(raw)
         batch = Observations.model_validate_json(raw)
     except (ValueError, RecursionError):
         raise ValueError("Invalid observations JSON or schema") from None
+    return validate_observations(scenario, batch)
+
+
+def validate_observations(scenario: Scenario, batch: Observations) -> Observations:
+    """Validate the evidence before it is available to any planning tick."""
+    try:
+        batch = Observations.model_validate(batch)
+    except ValueError:
+        raise ValueError("Invalid observations schema") from None
     if batch.scenario_id != scenario.id:
         raise ValueError("Observations do not match the scenario ID")
     arrivals = {item.id: item.arrival_minute for item in scenario.incidents}
@@ -143,7 +150,7 @@ def _validate_reply(
     raw: str, snapshot_id: str, allowed: tuple[Recommendation, ...]
 ) -> tuple[tuple[Recommendation, ...], str]:
     try:
-        _check_json(raw)
+        decode_agent_json(raw)
         reply = Advice.model_validate_json(raw)
     except (ValueError, RecursionError):
         return (), "invalid_output"
@@ -164,14 +171,67 @@ def _validate_reply(
     return tuple(item for item in allowed if item.incident_id in proposals), "accepted"
 
 
+@dataclass(frozen=True, init=False)
 class AgentAdvisor:
-    def __init__(self, observations: Observations, mode: str | None = None):
+    """Reusable configuration. A simulation binds evidence and owns its call budget."""
+
+    observations: Observations = field(repr=False)
+    mode: str
+    endpoints: tuple[Endpoint, ...]
+    live_call_limit: int
+
+    def __init__(
+        self,
+        observations: Observations,
+        mode: str | None = None,
+        *,
+        live_call_limit: int = LIVE_CALL_LIMIT,
+    ):
+        mode = os.environ.get("LLM_MODE", "fixture") if mode is None else mode
+        if mode not in MODES:
+            raise ValueError(
+                "LLM_MODE must be fixture, rules, ollama, gemini or hosted"
+            )
+        if (
+            type(live_call_limit) is not int
+            or not 0 <= live_call_limit <= LIVE_CALL_LIMIT
+        ):
+            raise ValueError(
+                f"The live call limit must be an integer from 0 to {LIVE_CALL_LIMIT}"
+            )
+        object.__setattr__(self, "observations", observations)
+        object.__setattr__(self, "mode", mode)
+        object.__setattr__(self, "endpoints", configured_endpoints(mode))
+        object.__setattr__(self, "live_call_limit", live_call_limit)
+
+    def for_simulation(self, scenario: Scenario) -> "_AgentSession":
+        observations = validate_observations(scenario, self.observations)
+        return _AgentSession(
+            self, observations, _digest(scenario.model_dump(mode="json"))
+        )
+
+    def manifest(self, *, live_calls_attempted: int = 0) -> dict:
+        return {
+            "agent_version": AGENT_VERSION,
+            "langgraph_version": version("langgraph"),
+            "requested_mode": self.mode,
+            "configured_models": {
+                target.provider: target.safe_model for target in self.endpoints
+            },
+            "observations_sha256": _digest(self.observations.model_dump(mode="json")),
+            "live_call_limit": self.live_call_limit,
+            "live_calls_attempted": live_calls_attempted,
+        }
+
+
+class _AgentSession:
+    def __init__(
+        self, advisor: AgentAdvisor, observations: Observations, scenario_digest: str
+    ):
+        self.advisor = advisor
         self.observations = observations
-        self.mode = os.environ.get("LLM_MODE", "fixture") if mode is None else mode
-        if self.mode not in MODES:
-            raise ValueError("LLM_MODE must be fixture, ollama, gemini or hosted")
-        self.endpoints = configured_endpoints(self.mode)
-        self.remaining_calls = LIVE_CALL_LIMIT
+        self.scenario_digest = scenario_digest
+        self.remaining_calls = advisor.live_call_limit
         graph = StateGraph(AgentState)
         graph.add_node("incident_intelligence", self._intelligence)
         graph.add_node("resource_and_route", self._resources)
@@ -181,18 +241,6 @@ class AgentAdvisor:
         graph.add_edge("resource_and_route", "rescue_coordinator")
         graph.add_edge("rescue_coordinator", END)
         self.graph = graph.compile()
-
-    def manifest(self) -> dict:
-        return {
-            "agent_version": AGENT_VERSION,
-            "langgraph_version": version("langgraph"),
-            "requested_mode": self.mode,
-            "configured_models": {
-                target.provider: target.model for target in self.endpoints
-            },
-            "observations_sha256": _digest(self.observations.model_dump(mode="json")),
-            "live_call_limit": LIVE_CALL_LIMIT,
-        }
 
     def _ask(
         self,
@@ -210,19 +258,29 @@ class AgentAdvisor:
                     "status": "no_supported_advice",
                 }
             ]
+        if self.advisor.mode == "rules":
+            return allowed, [
+                {
+                    "stage": stage,
+                    "provider": "rules",
+                    "model": None,
+                    "status": "accepted",
+                }
+            ]
+        stage_snapshot = _digest((state["snapshot_id"], stage))
         payload = {
             "stage": stage,
-            "snapshot_id": state["snapshot_id"],
+            "snapshot_id": stage_snapshot,
             "allowed_recommendations": [
                 item.model_dump(mode="json") for item in allowed
             ],
             **context,
         }
-        if self.mode == "fixture":
+        if self.advisor.mode == "fixture":
             raw = Advice(
-                snapshot_id=state["snapshot_id"], recommendations=allowed
+                snapshot_id=stage_snapshot, recommendations=allowed
             ).model_dump_json()
-            selected, status = _validate_reply(raw, state["snapshot_id"], allowed)
+            selected, status = _validate_reply(raw, stage_snapshot, allowed)
             return selected, [
                 {
                     "stage": stage,
@@ -232,9 +290,8 @@ class AgentAdvisor:
                 }
             ]
         attempts: list[Attempt] = []
-        for endpoint in self.endpoints:
+        for endpoint in self.advisor.endpoints:
             status = endpoint.configuration_issue
-            model = endpoint.model
             selected = ()
             if status is None and not self.remaining_calls:
                 status = "budget_exhausted"
@@ -242,17 +299,16 @@ class AgentAdvisor:
                 self.remaining_calls -= 1
                 try:
                     reply = endpoint.generate(payload, Advice.model_json_schema())
-                    model = reply.model
                     selected, status = _validate_reply(
-                        reply.content, state["snapshot_id"], allowed
+                        reply.content, stage_snapshot, allowed
                     )
                 except ProviderFailure as error:
-                    status = str(error)
+                    status = error.code
             attempts.append(
                 {
                     "stage": stage,
                     "provider": endpoint.provider,
-                    "model": model,
+                    "model": endpoint.safe_model,
                     "status": status,
                 }
             )
@@ -371,12 +427,14 @@ class AgentAdvisor:
         snapshot_id = _digest(
             {
                 "scenario_id": self.observations.scenario_id,
+                "scenario_sha256": self.scenario_digest,
                 "minute": snapshot.minute,
                 "seed": snapshot.seed,
                 "horizon": snapshot.horizon,
                 "evidence": [item.model_dump(mode="json") for item in evidence],
                 "routes": [item.model_dump(mode="json") for item in routes],
                 "closed_edges": sorted(snapshot.closed),
+                "pending_incidents": sorted(snapshot.pending),
                 "teams": {
                     key: (state.node_id, state.available, key in snapshot.busy)
                     for key, state in snapshot.teams.items()
@@ -386,6 +444,7 @@ class AgentAdvisor:
                 },
             }
         )
+        calls_before = self.remaining_calls
         with tracing_context(enabled=False):
             state = self.graph.invoke(
                 {
@@ -398,6 +457,8 @@ class AgentAdvisor:
         selected = state["selected"]
         return {item.incident_id: item.urgency for item in selected}, {
             "snapshot_id": snapshot_id,
+            "live_calls_attempted": calls_before - self.remaining_calls,
+            "live_calls_remaining": self.remaining_calls,
             "attempts": state["attempts"],
             "evidence_flags": {
                 item.incident_id: item.flag for item in evidence if item.flag

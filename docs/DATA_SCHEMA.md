@@ -49,7 +49,7 @@ A separate UTF-8 JSON file supplies up to 256 synthetic observations within 64 K
 
 Each ID is unique within the sidecar. An observation references an existing incident and a minute from its arrival through the scenario horizon. Urgency allows `routine`, `urgent`, `critical` or `null` for an unresolved report. Unknown fields and duplicate JSON properties are rejected.
 
-The `agent-assisted` run adds normalized `observations.json` and an `agent` manifest object with graph version, configured mode and models, evidence hash and call budget. Its `agent_decision` timeline entries record snapshot ID, stale or conflicting evidence, route assessments, provider attempts and effective planning priorities with cited evidence IDs. Existing incident output fields carry the original scenario urgency. `compare --include-agent` adds the third run and its deltas against `ortools`, with separate agent stage and optimizer counts.
+The `agent-assisted` run adds normalized `observations.json` and an `agent` manifest object with graph version, configured mode and sanitized model IDs, evidence hash, call budget and actual live attempts. Its `agent_decision` timeline entries record snapshot ID, stale or conflicting evidence, route assessments, provider outcomes, budget usage and effective priorities with cited evidence IDs. Existing incident output fields carry the original scenario urgency. `compare --include-agent` adds the third run and its deltas against `ortools`, with separate agent stage and optimizer counts. The `requested_mode` field distinguishes fixture, rules and live-provider cohorts.
 
 ## Planned Neon PostgreSQL schema
 

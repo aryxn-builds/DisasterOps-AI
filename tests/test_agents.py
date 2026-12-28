@@ -29,9 +29,11 @@ def report(identifier, incident_id, urgency, minute=0):
     )
 
 
-def advisor(sample, *observations, mode="fixture"):
+def advisor(sample, *observations, mode="fixture", live_call_limit=8):
     return AgentAdvisor(
-        Observations(scenario_id=sample.id, observations=observations), mode
+        Observations(scenario_id=sample.id, observations=observations),
+        mode,
+        live_call_limit=live_call_limit,
     )
 
 
@@ -223,8 +225,9 @@ def test_hosted_opt_in_grok_to_gemini_and_budget(monkeypatch):
         return echoed(payload, "gemini-test-revision")
 
     monkeypatch.setattr(Endpoint, "generate", generate)
-    configured = advisor(sample, report("obs", "inc", "critical"), mode="hosted")
-    configured.remaining_calls = 3
+    configured = advisor(
+        sample, report("obs", "inc", "critical"), mode="hosted", live_call_limit=3
+    )
     result = run_simulation(sample, AGENT_STRATEGY, agent=configured)
     assert calls == ["grok", "gemini", "grok"]
     assert [item["status"] for item in audit(result)[0].details["attempts"]] == [
@@ -243,7 +246,7 @@ def test_hosted_opt_in_grok_to_gemini_and_budget(monkeypatch):
         agent=advisor(sample, report("obs", "inc", "critical"), mode="hosted"),
     )
     assert calls == ["gemini", "gemini"]
-    assert audit(result)[0].details["attempts"][1]["model"] == "gemini-test-revision"
+    assert audit(result)[0].details["attempts"][1]["model"] == "gemini-test"
     calls.clear()
     monkeypatch.delenv("ALLOW_HOSTED_LLM")
     result = run_simulation(
@@ -273,7 +276,7 @@ def test_unconfigured_local_model_uses_rules(monkeypatch, mode):
 
 
 @pytest.mark.parametrize("provider", ["grok", "gemini", "ollama"])
-def test_http_adapter_formats_structured_request_and_parses_model(
+def test_http_adapter_formats_structured_request_and_uses_configured_model(
     monkeypatch, provider
 ):
     def handle(request):
@@ -311,7 +314,7 @@ def test_http_adapter_formats_structured_request_and_parses_model(
     )
     assert endpoint.generate(
         {"stage": "incident_intelligence"}, {"type": "object"}
-    ) == ProviderReply("{}", f"{provider}-example")
+    ) == ProviderReply("{}", "example")
 
 
 def test_transport_timeout_and_quota_use_bounded_failures(monkeypatch):

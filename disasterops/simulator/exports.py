@@ -76,7 +76,9 @@ def _run_documents(
         manifest["optimizer_version"] = OPTIMIZER_VERSION
         manifest["solver"] = solver_manifest()
     if agent is not None:
-        manifest["agent"] = agent.manifest()
+        manifest["agent"] = agent.manifest(
+            live_calls_attempted=_live_calls_attempted(run)
+        )
     documents = {
         "scenario.json": _json(snapshot),
         "manifest.json": _json(manifest),
@@ -151,6 +153,14 @@ def _delta(current: dict, reference: dict) -> dict:
     }
 
 
+def _live_calls_attempted(run: RunResult) -> int:
+    return sum(
+        event.details.get("live_calls_attempted", 0)
+        for event in run.timeline
+        if event.type == "agent_decision"
+    )
+
+
 def export_comparison(
     destination: Path,
     scenario: Scenario,
@@ -193,6 +203,7 @@ def export_comparison(
         )
         comparison["agent"] = {
             "requested_mode": agent.mode,
+            "live_calls_attempted": _live_calls_attempted(result),
             "accepted_stages_by_provider": dict(
                 Counter(
                     item["provider"]

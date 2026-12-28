@@ -7,7 +7,9 @@
 - Local simulation only reads validated input. Exports use fixed filenames under a new directory, including the observation sidecar for agent-assisted runs. Existing exports are preserved and generated artifacts are excluded from Git.
 - The offline optimizer has model-size and solve-time bounds. The engine rejects a whole invalid batch before it reserves anything. The validator checks the current directed graph and resource state independently from CP-SAT.
 - The static workbench uses a restrictive content security policy. The simulator provides no public registration, messaging, SMS or hosted endpoint.
-- Phase 3 provider use is opt-in. Fixture mode makes zero network calls. Ollama accepts only loopback endpoints. Hosted modes use fixed HTTPS URLs, a run-wide attempt budget, whole-request timeouts and capped responses. Requests contain typed synthetic evidence and route summaries. Logs exclude raw provider messages and secrets, and the graph disables LangSmith tracing. The independent allocation validator still enforces simulation constraints.
+- Phase 3 provider use is opt-in. Fixture and rules modes make zero network calls. Ollama uses canonical loopback addresses and hosted adapters use fixed HTTPS URLs. The HTTP client disables redirects and environment proxies. Live providers receive typed synthetic evidence and route summaries.
+- Credentials must be nonempty visible ASCII values within the header length bound. Audit metadata uses configured model IDs only and suppresses IDs that contain either configured hosted credential. Expected HTTP failures are recorded as allowlisted codes. Raw provider metadata, prompts, response bodies and credentials stay out of the trace and export metadata. LangSmith tracing is disabled around graph execution.
+- Live attempts use a simulation-scoped budget, deadlines and independent wire and decoded byte limits. Streaming gzip accepts a complete member with bounded output. Missing, invalid and stale advice cannot change the priority map. The solver and independent allocation validator enforce simulation constraints.
 
 ## Before hosted use
 
