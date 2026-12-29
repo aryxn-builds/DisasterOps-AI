@@ -32,8 +32,22 @@ Flood v1 has 20 incidents, 4 teams, 3 facilities, 9 nodes, 19 directed edges and
 
 Use `--include-agent` to add the offline agent fixture strategy, or `run --strategy agent-assisted` to run it on its own. The bundled Flood v1 scenario comes with synthetic observations. Supply `--observations path/to/observations.json` with a custom scenario to test your own evidence. See the [observation contract](docs/DATA_SCHEMA.md#phase-3-observations-and-agent-trace) and [provider settings](docs/AI_ARCHITECTURE.md#provider-modes-and-fallback).
 
+## Run a research benchmark
+
+```powershell
+python -m disasterops.simulator benchmark --output-dir artifacts/flood-research-v1
+```
+
+Open `report.html` in the new output directory to compare four Flood variants on ten paired seeds. The directory also contains per-run JSON and CSV exports, coverage and response metrics, paired differences and failure cases. Use `--variant combined --seed 42` for a single matched case. The default run is offline and needs no keys. See the [research package](docs/PHASE_5_ARCHITECTURE.md).
+
+Use `replay-agent <archived-run-directory> --output-dir <new-directory>` to reproduce saved agent allocation decisions without calling a model. For an optional local Ollama arm, configure the installed model and run `benchmark --include-ollama`. [Provider settings](docs/AI_ARCHITECTURE.md#provider-modes-and-fallback).
+
+## Optional private hosting
+
+The hosted profile adds Vercel Authentication, a Render Free API and persistent comparison history on Neon Free. See the [deployment guide](docs/DEPLOYMENT.md) for provider settings, credentials and access verification. The hosted profile was exercised locally against PostgreSQL. Live deployments require provider accounts and an approved release branch.
+
 ## For developers
 
-Start with [AGENTS.md](AGENTS.md), [Agent handover](agent.md) and the [documentation index](docs/README.md). See [Testing strategy](TESTING_STRATEGY.md) for checks and [Benchmark report](docs/BENCHMARK_REPORT.md) for actual measurements and pending research results.
+Start with [AGENTS.md](AGENTS.md), [Agent handover](agent.md) and the [documentation index](docs/README.md). See [Testing strategy](TESTING_STRATEGY.md) for checks and [Benchmark report](docs/BENCHMARK_REPORT.md) for measured results.
 
 [Historical SOS prototype](docs/legacy/README.md) points to the archived branch and its original setup.

@@ -23,3 +23,11 @@ At each eligible planning tick, the advisory graph can assess synthetic observat
 ## Implemented Phase 4
 
 Validate and save an immutable scenario version in the browser, configure a run and submit the chosen strategies to the local server. After execution, replay the returned timeline, inspect an incident and compare strategy outcomes. Store the frozen inputs and completed results or a failure reason in IndexedDB. Export results for work outside the browser. See [Phase 4 architecture](PHASE_4_ARCHITECTURE.md).
+
+## Implemented Phase 5
+
+Resolve the published variants and seeds and verify the pinned fixtures before creating a new experiment directory. For each case, run independent strategy instances with the same scenario seed and record its observations. Recheck applied assignments from the completed trace, then calculate per-run metrics and differences within each matched case. Write the manifest last so the output directory has a clear completion marker. See [Phase 5 architecture](PHASE_5_ARCHITECTURE.md).
+
+## Phase 6 private hosting
+
+The hosted Scenarios view saves validated versions in Neon. Starting a comparison sends an idempotency key through Vercel to Render. A short PostgreSQL transaction locks the comparison gate, reuses an existing matching claim or reserves the single active slot. Simulation runs outside that transaction. Finalization writes the state and results atomically. After expiry, the next check marks the interrupted record failed. Results retrieves saved comparisons by ID and can reopen them in another authorized browser. [Deployment](DEPLOYMENT.md).

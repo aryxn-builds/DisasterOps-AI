@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from importlib.metadata import version
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -13,11 +14,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from .agent_providers import (
     LIVE_CALL_LIMIT,
     MODES,
+    OLLAMA_PROMPT_VERSION,
     Endpoint,
     ProviderFailure,
     configured_endpoints,
     decode_agent_json,
 )
+from .engine import TimingRecorder
 from .planning import IncidentOptions, PlanningSnapshot
 from .scenarios import BUNDLED_SCENARIOS
 from .schema import Identifier, Minute, Scenario, Urgency
@@ -69,6 +72,21 @@ class Recommendation(AgentRecord):
 class Advice(AgentRecord):
     snapshot_id: str
     recommendations: Annotated[
+        tuple[Recommendation, ...], Field(max_length=MAX_RECOMMENDATIONS)
+    ]
+
+
+class OllamaSelection(AgentRecord):
+    snapshot_id: Annotated[str, Field(pattern=r"^[a-f0-9]{16}$")]
+    incident_ids: Annotated[
+        tuple[Identifier, ...], Field(max_length=MAX_RECOMMENDATIONS)
+    ]
+
+
+class RecordedDecision(AgentRecord):
+    minute: Minute
+    snapshot_id: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    effective_priorities: Annotated[
         tuple[Recommendation, ...], Field(max_length=MAX_RECOMMENDATIONS)
     ]
 
@@ -171,6 +189,24 @@ def _validate_reply(
     return tuple(item for item in allowed if item.incident_id in proposals), "accepted"
 
 
+def _validate_selection(
+    raw: str, snapshot_id: str, allowed: tuple[Recommendation, ...]
+) -> tuple[tuple[Recommendation, ...], str]:
+    try:
+        decode_agent_json(raw)
+        reply = OllamaSelection.model_validate_json(raw)
+    except (ValueError, RecursionError):
+        return (), "invalid_output"
+    if reply.snapshot_id != snapshot_id:
+        return (), "stale_snapshot"
+    selected = set(reply.incident_ids)
+    if len(selected) != len(reply.incident_ids):
+        return (), "duplicate_incident"
+    if not selected <= {item.incident_id for item in allowed}:
+        return (), "unknown_incident"
+    return tuple(item for item in allowed if item.incident_id in selected), "accepted"
+
+
 @dataclass(frozen=True, init=False)
 class AgentAdvisor:
     """Reusable configuration. A simulation binds evidence and owns its call budget."""
@@ -179,6 +215,8 @@ class AgentAdvisor:
     mode: str
     endpoints: tuple[Endpoint, ...]
     live_call_limit: int
+    record_timing: TimingRecorder | None = field(repr=False, compare=False)
+    recorded_decisions: tuple[RecordedDecision, ...] | None = field(repr=False)
 
     def __init__(
         self,
@@ -186,9 +224,11 @@ class AgentAdvisor:
         mode: str | None = None,
         *,
         live_call_limit: int = LIVE_CALL_LIMIT,
+        record_timing: TimingRecorder | None = None,
+        recorded_decisions: tuple[RecordedDecision, ...] | None = None,
     ):
         mode = os.environ.get("LLM_MODE", "fixture") if mode is None else mode
-        if mode not in MODES:
+        if mode not in MODES and recorded_decisions is None:
             raise ValueError(
                 "LLM_MODE must be fixture, rules, ollama, gemini or hosted"
             )
@@ -200,9 +240,14 @@ class AgentAdvisor:
                 f"The live call limit must be an integer from 0 to {LIVE_CALL_LIMIT}"
             )
         object.__setattr__(self, "observations", observations)
-        object.__setattr__(self, "mode", mode)
-        object.__setattr__(self, "endpoints", configured_endpoints(mode))
-        object.__setattr__(self, "live_call_limit", live_call_limit)
+        replaying = recorded_decisions is not None
+        object.__setattr__(self, "mode", "replay" if replaying else mode)
+        object.__setattr__(
+            self, "endpoints", () if replaying else configured_endpoints(mode)
+        )
+        object.__setattr__(self, "live_call_limit", 0 if replaying else live_call_limit)
+        object.__setattr__(self, "record_timing", record_timing)
+        object.__setattr__(self, "recorded_decisions", recorded_decisions)
 
     def for_simulation(self, scenario: Scenario) -> "_AgentSession":
         observations = validate_observations(scenario, self.observations)
@@ -211,7 +256,7 @@ class AgentAdvisor:
         )
 
     def manifest(self, *, live_calls_attempted: int = 0) -> dict:
-        return {
+        manifest = {
             "agent_version": AGENT_VERSION,
             "langgraph_version": version("langgraph"),
             "requested_mode": self.mode,
@@ -222,6 +267,10 @@ class AgentAdvisor:
             "live_call_limit": self.live_call_limit,
             "live_calls_attempted": live_calls_attempted,
         }
+        if self.mode == "ollama":
+            manifest["ollama_prompt_version"] = OLLAMA_PROMPT_VERSION
+            manifest["ollama_timeout_seconds"] = self.endpoints[0].timeout_seconds
+        return manifest
 
 
 class _AgentSession:
@@ -232,6 +281,11 @@ class _AgentSession:
         self.observations = observations
         self.scenario_digest = scenario_digest
         self.remaining_calls = advisor.live_call_limit
+        self.replay = (
+            iter(advisor.recorded_decisions)
+            if advisor.recorded_decisions is not None
+            else None
+        )
         graph = StateGraph(AgentState)
         graph.add_node("incident_intelligence", self._intelligence)
         graph.add_node("resource_and_route", self._resources)
@@ -297,13 +351,38 @@ class _AgentSession:
                 status = "budget_exhausted"
             if status is None:
                 self.remaining_calls -= 1
+                local = endpoint.provider == "ollama"
+                token = stage_snapshot[:16] if local else stage_snapshot
+                request = (
+                    {
+                        "stage": stage,
+                        "snapshot_id": token,
+                        "allowed_incident_ids": [item.incident_id for item in allowed],
+                        **context,
+                    }
+                    if local
+                    else payload
+                )
+                response_schema = OllamaSelection if local else Advice
+                validate = _validate_selection if local else _validate_reply
+                record_timing = self.advisor.record_timing
+                started = perf_counter() if record_timing else None
+                reply = None
                 try:
-                    reply = endpoint.generate(payload, Advice.model_json_schema())
-                    selected, status = _validate_reply(
-                        reply.content, stage_snapshot, allowed
+                    reply = endpoint.generate(
+                        request, response_schema.model_json_schema()
                     )
                 except ProviderFailure as error:
                     status = error.code
+                finally:
+                    if record_timing and started is not None:
+                        record_timing(
+                            "provider",
+                            f"{endpoint.provider}/{stage}",
+                            perf_counter() - started,
+                        )
+                if reply is not None:
+                    selected, status = validate(reply.content, token, allowed)
             attempts.append(
                 {
                     "stage": stage,
@@ -315,7 +394,12 @@ class _AgentSession:
             if status == "accepted":
                 return selected, attempts
         attempts.append(
-            {"stage": stage, "provider": "rules", "model": None, "status": "fallback"}
+            {
+                "stage": stage,
+                "provider": "base_priorities",
+                "model": None,
+                "status": "fallback",
+            }
         )
         return (), attempts
 
@@ -445,27 +529,56 @@ class _AgentSession:
             }
         )
         calls_before = self.remaining_calls
-        with tracing_context(enabled=False):
-            state = self.graph.invoke(
+        if self.replay is None:
+            with tracing_context(enabled=False):
+                state = self.graph.invoke(
+                    {
+                        "snapshot_id": snapshot_id,
+                        "evidence": tuple(evidence),
+                        "allowed": tuple(allowed),
+                        "routes": tuple(routes),
+                    }
+                )
+            selected = state["selected"]
+            attempts = state["attempts"]
+            route_assessments = state["routes"]
+        else:
+            recorded = next(self.replay, None)
+            if recorded is None or (recorded.minute, recorded.snapshot_id) != (
+                snapshot.minute,
+                snapshot_id,
+            ):
+                raise ValueError(
+                    "Saved agent decision does not match the replay snapshot"
+                )
+            selected = recorded.effective_priorities
+            allowed_by_id = {item.incident_id: item for item in allowed}
+            if len({item.incident_id for item in selected}) != len(selected) or any(
+                allowed_by_id.get(item.incident_id) != item for item in selected
+            ):
+                raise ValueError(
+                    "Saved agent decision is unsupported by the replay evidence"
+                )
+            attempts = [
                 {
-                    "snapshot_id": snapshot_id,
-                    "evidence": tuple(evidence),
-                    "allowed": tuple(allowed),
-                    "routes": tuple(routes),
+                    "stage": "replay",
+                    "provider": "archive",
+                    "model": None,
+                    "status": "accepted",
                 }
-            )
-        selected = state["selected"]
+            ]
+            route_assessments = routes
         return {item.incident_id: item.urgency for item in selected}, {
             "snapshot_id": snapshot_id,
             "live_calls_attempted": calls_before - self.remaining_calls,
             "live_calls_remaining": self.remaining_calls,
-            "attempts": state["attempts"],
+            "attempts": attempts,
             "evidence_flags": {
                 item.incident_id: item.flag for item in evidence if item.flag
             },
             "stale_evidence_ids": stale_ids,
             "effective_priorities": [item.model_dump(mode="json") for item in selected],
             "route_assessments": [
-                item.model_dump(mode="json") for item in state["routes"]
+                item.model_dump(mode="json") for item in route_assessments
             ],
         }

@@ -18,3 +18,18 @@ Validation returns 415 for the wrong media type, 413 beyond 256 KiB, and 422 for
 Browser runs return 403 for non-loopback clients or a foreign origin, 413 beyond 321 KiB, 415 for a non-JSON request, 422 for invalid input, 429 when another local browser run is executing, and 504 when the run's time budget is exceeded. The server returns a complete result in the response and stores no run records. Browser history is handled in IndexedDB.
 
 The root page serves the local workbench and `/openapi.json` provides the API inventory. The workbench and API serve locally without CDN assets. See [export formats](DATA_SCHEMA.md) and [Phase 4 architecture](PHASE_4_ARCHITECTURE.md). [Legacy SOS contracts](legacy/README.md) apply to the archived prototype.
+
+## Private hosted routes
+
+The standalone Render API enforces the server-only bearer credential on all routes except `GET /healthz`, which returns a minimal liveness result. The Vercel proxy forwards catalogue, validation and hosted operations. Vercel Authentication controls browser access. The proxy requires the same origin for writes and uses `private, no-store` responses.
+
+| Hosted method | Input and result |
+| --- | --- |
+| `POST /scenarios` | Save a typed `scenario`, a `source` of `import` or `variant`, and optional `observations_json`. Returns a UUID `key` and immutable revision. An identical snapshot reuses its version. |
+| `GET /versions` and `GET /versions/{id}` | List user-saved versions or read one snapshot and its evidence. |
+| `POST /comparisons` | Start on a `version_id`, optional `seed` and distinct `strategies`. Requires a UUID `Idempotency-Key` header. Returns the comparison state and its result bundle if complete. |
+| `GET /comparisons` and `GET /comparisons/{id}` | List comparison metadata or retrieve state and a completed bundle. |
+| `GET /comparisons/{id}/exports/{csv,json}` | Download a completed bundle or incident CSV with a strategy column. |
+| `POST /runs` | Browser compatibility route. Stores the supplied scenario and evidence, executes a comparison and returns the bundle with `comparison_id`. Requires the same idempotency header. |
+
+A repeated key with the same version, seed and strategies returns its existing comparison. `202` indicates an active run, `409` a key conflict or full storage, and `429` a busy simulator. A comparison has a 20-second simulation deadline and 45-second recovery lease. Completed and failed records survive process restart. Hosted assistance always uses fixtures. [Deployment](DEPLOYMENT.md).

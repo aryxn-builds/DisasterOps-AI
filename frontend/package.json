@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "next build",
+    "build:hosted": "node build-hosted.mjs",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

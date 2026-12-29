@@ -2,7 +2,13 @@ import type { HistoryEntry, Issue, Version } from "./model";
 
 const databaseName = "disasterops-workbench";
 const api = "/api/v1/sim";
+export const hosted = process.env.NEXT_PUBLIC_SIM_HOSTED === "1";
 type Stores = { versions: Version; history: HistoryEntry };
+type HostedHistory = Omit<HistoryEntry, "status"> & {
+  status: "completed" | "running" | "failed";
+  bundle?: Extract<HistoryEntry, { status: "completed" }>["bundle"];
+  error?: string;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -13,14 +19,17 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, raw?: string): Promise<T> {
+export async function request<T>(path: string, raw?: string, idempotencyKey?: string): Promise<T> {
   const response = await fetch(
     `${api}${path}`,
     raw === undefined
       ? undefined
       : {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+          },
           body: raw,
         },
   );
@@ -80,6 +89,12 @@ async function transaction<S extends keyof Stores, T>(
 export async function readLocal<S extends keyof Stores>(
   store: S,
 ): Promise<Stores[S][]> {
+  if (hosted) {
+    const records = store === "versions"
+      ? await request<Version[]>("/versions")
+      : (await request<HostedHistory[]>("/comparisons")).map(historyEntry);
+    return records as Stores[S][];
+  }
   const records = await transaction<S, Stores[S][]>(store, "readonly", (area) =>
     area.getAll(),
   );
@@ -89,8 +104,34 @@ export async function readLocal<S extends keyof Stores>(
 export async function saveLocal<S extends keyof Stores>(
   store: S,
   value: Stores[S],
-): Promise<void> {
+): Promise<Stores[S]> {
+  if (hosted) {
+    if (store !== "versions") return value;
+    const version = value as Version;
+    return await request<Stores[S]>("/scenarios", JSON.stringify({
+      scenario: version.scenario,
+      source: version.source,
+      observations_json: version.observations ? JSON.stringify(version.observations) : undefined,
+    }));
+  }
   await transaction(store, "readwrite", (area) => area.put(value));
+  return value;
+}
+
+function historyEntry(item: HostedHistory): HistoryEntry {
+  const { key, created, title, seed } = item;
+  const identity = { key, created, title, seed };
+  if (item.status === "completed") {
+    return item.bundle ? { ...identity, status: "completed", bundle: item.bundle } : { ...identity, status: "stored" };
+  }
+  if (item.status === "failed") {
+    return { ...identity, status: "failed", error: (item.error ?? "Hosted simulation failed").replaceAll("_", " ") };
+  }
+  return { ...identity, status: "running" };
+}
+
+export async function loadHostedComparison(key: string): Promise<HistoryEntry> {
+  return historyEntry(await request<HostedHistory>(`/comparisons/${key}`));
 }
 
 export async function readUtf8Json(file: File): Promise<string> {

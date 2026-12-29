@@ -65,6 +65,16 @@ The pre-Phase 5 regressions check new and legacy Flood variants with inherited e
 
 The workbench CI job builds and type-checks the static frontend and runs the local run API and browser suites with Chromium. See the [Simulator CI workflow](.github/workflows/simulator-ci.yml).
 
-## Later phases
+## Phase 5 checks
 
-Check reproducible event ordering, directed routes, blocked roads, unavailable teams, capacity, infeasibility and independently validated solver output. Test agent IDs, stale inputs, missing provider settings, fabricated output, timeout and fallback. Use paired seeds, identical hard constraints and versioned inputs. Test high-level Scenarios–Run–Results browser flows when the React UI exists. Hosted checks cover private access, bounded work, quota/cold-start behavior and recovery.
+`tests/test_research_benchmark.py` covers the frozen cohort and common inputs, byte-identical CLI reproduction, no provider requests in default mode, export collision handling, invalid selection handling, trace route auditing and an opt-in Ollama arm with mocked provider latency and fallback.
+
+Pre-Phase 6 regressions cover incompatible inherited evidence with explicit removal, timed team availability through save and run, impossible completion timestamps, missing scheduled events, mismatched summary totals, compact Ollama responses, and offline replay that rejects a mismatched decision. To verify live behavior, pre-load an already installed loopback model, run one timed `--include-ollama` case, inspect actual accepted stages and fallbacks, then use `replay-agent` on the archived Ollama run with the service stopped.
+
+Run the full offline cohort in two new directories. Compare the relative filenames and bytes of all artifacts. Check the completion manifest for 40 matched cases, 160 strategy runs, 160 paired comparisons and zero live calls. Run a separate directory with `--timing` for elapsed metrics. Reuse the same Python and package versions for reproducibility checks.
+
+## Phase 6 checks
+
+`tests/test_hosted.py` covers direct credential denial, version immutability, idempotency conflicts, overlapping comparisons, expired-job recovery, result exports and fixture-only execution. The default suite uses a temporary SQLite database. Set `SIM_TEST_POSTGRES_URL` to a disposable PostgreSQL server bound to `127.0.0.1` to exercise the Alembic migrations and the PostgreSQL transaction path. The tests create fresh databases on that server.
+
+Build the hosted frontend using `npm --prefix frontend run build:hosted`. The local hosted-mode smoke test uses a disposable PostgreSQL server and Render-style API with a restricted SQL role. It checks the proxy, cross-origin denial, a fresh-browser reload, saved replay and CSV parity. Run the [deployed acceptance checks](docs/DEPLOYMENT.md#release-verification) separately after provisioning.

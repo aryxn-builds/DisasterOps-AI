@@ -53,6 +53,18 @@ def echoed(payload, model=None):
     )
 
 
+def selected_ids(payload, model=None):
+    return ProviderReply(
+        json.dumps(
+            {
+                "snapshot_id": payload["snapshot_id"],
+                "incident_ids": payload["allowed_incident_ids"],
+            }
+        ),
+        model,
+    )
+
+
 def test_fixture_advice_changes_optimizer_choice_but_keeps_incident_urgency(
     monkeypatch,
 ):
@@ -164,7 +176,9 @@ def test_bad_coordinator_outputs_use_unmodified_optimizer(
     monkeypatch, invalid, expected
 ):
     sample = scenario(incidents=[make_incident(urgency="routine")])
-    monkeypatch.setenv("OLLAMA_MODEL", "local-model:test")
+    monkeypatch.setenv("ALLOW_HOSTED_LLM", "true")
+    monkeypatch.setenv("GEMINI_API_KEY", "synthetic-key")
+    monkeypatch.setenv("GEMINI_MODEL", "mock-model")
 
     def generate(endpoint, payload, schema):
         reply = echoed(payload, endpoint.model)
@@ -197,12 +211,56 @@ def test_bad_coordinator_outputs_use_unmodified_optimizer(
     run = run_simulation(
         sample,
         AGENT_STRATEGY,
-        agent=advisor(sample, report("obs", "inc", "urgent"), mode="ollama"),
+        agent=advisor(sample, report("obs", "inc", "urgent"), mode="gemini"),
     )
     stages = audit(run)[0].details["attempts"]
     assert [stage["status"] for stage in stages] == ["accepted", expected, "fallback"]
+    assert stages[-1]["provider"] == "base_priorities"
     assert audit(run)[0].details["effective_priorities"] == []
     assert run.incidents == run_simulation(sample, OPTIMIZED_STRATEGY).incidents
+
+
+@pytest.mark.parametrize(
+    ("ids", "status"),
+    [
+        (["inc"], "accepted"),
+        ([], "accepted"),
+        (["invented"], "unknown_incident"),
+        (["inc", "inc"], "duplicate_incident"),
+    ],
+)
+def test_ollama_compact_reply_selects_only_supported_incidents(
+    monkeypatch, ids, status
+):
+    sample = scenario(incidents=[make_incident(urgency="routine")])
+    monkeypatch.setenv("OLLAMA_MODEL", "local-model:test")
+
+    def generate(endpoint, payload, schema):
+        assert set(schema["required"]) == {"snapshot_id", "incident_ids"}
+        assert len(payload["snapshot_id"]) == 16
+        assert payload["allowed_incident_ids"] == ["inc"]
+        return ProviderReply(
+            json.dumps({"snapshot_id": payload["snapshot_id"], "incident_ids": ids}),
+            endpoint.model,
+        )
+
+    monkeypatch.setattr(Endpoint, "generate", generate)
+    run = run_simulation(
+        sample,
+        AGENT_STRATEGY,
+        agent=advisor(sample, report("obs", "inc", "critical"), mode="ollama"),
+    )
+    decision = audit(run)[0].details
+    assert decision["attempts"][0]["status"] == status
+    expected = [
+        {
+            "incident_id": "inc",
+            "urgency": "urgent",
+            "evidence_ids": ["obs"],
+            "rationale": "fresh-consistent-observations",
+        }
+    ]
+    assert decision["effective_priorities"] == (expected if ids == ["inc"] else [])
 
 
 def test_hosted_opt_in_grok_to_gemini_and_budget(monkeypatch):

@@ -163,7 +163,8 @@ export function ResultsView({
                 <small
                   className={entry.status === "completed" ? "good" : "muted"}
                 >
-                  {entry.status === "completed" ? "Complete" : "Failed"}
+                  {entry.status === "completed" || entry.status === "stored" ? "Complete"
+                    : entry.status === "running" ? "Running" : "Failed"}
                 </small>
               </button>
             </li>
@@ -178,12 +179,17 @@ export function ResultsView({
             Back to Run
           </a>
         </section>
-      ) : (
+      ) : selected.status === "completed" ? (
         <Completed
           key={selected.key}
           bundle={selected.bundle}
           replay={(strategy) => replay(selected.key, strategy)}
         />
+      ) : (
+        <section className="panel emptyState" role="status">
+          <h2>{selected.status === "running" ? "Comparison in progress" : "Loading saved comparison"}</h2>
+          <p>The hosted backend may take a moment to respond.</p>
+        </section>
       )}
     </div>
   );

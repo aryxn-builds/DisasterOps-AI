@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   prettyId,
   type Issue,
+  type Observations,
   type Scenario,
   type ScenarioEvent,
   type Urgency,
@@ -40,6 +41,7 @@ export function ScenarioEditor({
   draft,
   change,
   issues,
+  incompatibleEvidence,
   busy,
   save,
   cancel,
@@ -47,22 +49,24 @@ export function ScenarioEditor({
   draft: Scenario;
   change: (draft: Scenario) => void;
   issues: Issue[];
+  incompatibleEvidence: Observations["observations"];
   busy: boolean;
-  save: (scenario: Scenario) => void;
+  save: (scenario: Scenario, dropIncompatibleEvidence: boolean) => void;
   cancel: () => void;
 }) {
   const [incident, selectIncident] = useState(0);
   const [team, selectTeam] = useState(0);
   const [facility, selectFacility] = useState(0);
-  const [eventType, setEventType] = useState<
-    "road_status" | "facility_capacity"
-  >("road_status");
+  const [eventType, setEventType] = useState<ScenarioEvent["type"]>("road_status");
   const [eventMinute, setEventMinute] = useState(20);
   const [edge, setEdge] = useState(draft.edges[0]?.id ?? "");
   const [destination, setDestination] = useState(draft.facilities[0]?.id ?? "");
   const [closure, setClosure] = useState(true);
   const [capacity, setCapacity] = useState(0);
+  const [affectedTeam, setAffectedTeam] = useState(draft.teams[0]?.id ?? "");
+  const [teamAvailable, setTeamAvailable] = useState(false);
   const [editingEvent, setEditingEvent] = useState<string>();
+  const [pendingEvent, setPendingEvent] = useState(false);
   const field = (path: (string | number)[]) =>
     issues.find((item) => item.loc.join(".") === path.join("."))?.msg;
   const incidentRow = draft.incidents[incident],
@@ -74,11 +78,15 @@ export function ScenarioEditor({
     eventMinute <= draft.horizon_minutes &&
     (eventType === "road_status"
       ? !!edge
+      : eventType === "team_availability"
+      ? !!affectedTeam
       : !!destination &&
         Number.isInteger(capacity) &&
         capacity >= 0 &&
         capacity <= 1000);
-  const withEvent = (id: string): Scenario => {
+  const hasPendingEvent = !!editingEvent || pendingEvent;
+  const withEvent = (): Scenario => {
+    const id = editingEvent ?? `change-${crypto.randomUUID().slice(0, 8)}`;
     const event: ScenarioEvent =
       eventType === "road_status"
         ? {
@@ -88,35 +96,47 @@ export function ScenarioEditor({
             edge_id: edge,
             closed: closure,
           }
-        : {
+        : eventType === "facility_capacity"
+        ? {
             id,
             minute: eventMinute,
             type: eventType,
             facility_id: destination,
             capacity,
+          }
+        : {
+            id,
+            minute: eventMinute,
+            type: eventType,
+            team_id: affectedTeam,
+            available: teamAvailable,
           };
     const events = editingEvent
       ? draft.events.map((item) => (item.id === editingEvent ? event : item))
       : [...draft.events, event];
     return { ...draft, events };
   };
-  const add = () => {
-    change(
-      withEvent(editingEvent ?? `change-${crypto.randomUUID().slice(0, 8)}`),
-    );
+  const clearPendingEvent = () => {
     setEditingEvent(undefined);
+    setPendingEvent(false);
+  };
+  const add = () => {
+    change(withEvent());
+    clearPendingEvent();
   };
   const edit = (event: ScenarioEvent) => {
-    if (event.type === "team_availability") return;
     setEditingEvent(event.id);
     setEventType(event.type);
     setEventMinute(event.minute);
     if (event.type === "road_status") {
       setEdge(event.edge_id);
       setClosure(event.closed);
-    } else {
+    } else if (event.type === "facility_capacity") {
       setDestination(event.facility_id);
       setCapacity(event.capacity);
+    } else {
+      setAffectedTeam(event.team_id);
+      setTeamAvailable(event.available);
     }
   };
   return (
@@ -130,8 +150,9 @@ export function ScenarioEditor({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (editingEvent && !validEvent) return;
-          save(editingEvent ? withEvent(editingEvent) : draft);
+          if (hasPendingEvent && !validEvent) return;
+          const button = (event.nativeEvent as SubmitEvent).submitter;
+          save(hasPendingEvent ? withEvent() : draft, button?.getAttribute("value") === "drop-incompatible-evidence");
         }}
       >
         <label>
@@ -319,7 +340,7 @@ export function ScenarioEditor({
         </fieldset>
         <fieldset>
           <legend>Timed events</legend>
-          <div className="formGrid">
+          <div className="formGrid" onChange={() => setPendingEvent(true)}>
             <label>
               Event type
               <select
@@ -330,6 +351,7 @@ export function ScenarioEditor({
               >
                 <option value="road_status">Road status</option>
                 <option value="facility_capacity">Facility capacity</option>
+                <option value="team_availability">Team availability</option>
               </select>
             </label>
             <label>
@@ -366,7 +388,7 @@ export function ScenarioEditor({
                   Close road
                 </label>
               </>
-            ) : (
+            ) : eventType === "facility_capacity" ? (
               <>
                 <label>
                   Affected facility
@@ -394,6 +416,22 @@ export function ScenarioEditor({
                   />
                 </label>
               </>
+            ) : (
+              <>
+                <label>
+                  Affected team
+                  <select value={affectedTeam} onChange={(event) => setAffectedTeam(event.target.value)}>
+                    {draft.teams.map((item) => (
+                      <option key={item.id} value={item.id}>{prettyId(item.id)}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="checkboxField">
+                  <input type="checkbox" checked={teamAvailable}
+                    onChange={(event) => setTeamAvailable(event.target.checked)} />{" "}
+                  Available after event
+                </label>
+              </>
             )}
           </div>
           <button
@@ -404,16 +442,16 @@ export function ScenarioEditor({
           >
             {editingEvent ? "Update timed event" : "Add timed event"}
           </button>
-          {editingEvent && (
+          {hasPendingEvent && (
             <button
               type="button"
               className="quiet"
-              onClick={() => setEditingEvent(undefined)}
+              onClick={clearPendingEvent}
             >
-              Cancel event edit
+              {editingEvent ? "Cancel event edit" : "Discard pending event"}
             </button>
           )}
-          {editingEvent && !validEvent && (
+          {hasPendingEvent && !validEvent && (
             <p className="fieldIssue" role="alert">
               Enter a valid timed event or cancel the edit before saving.
             </p>
@@ -435,22 +473,16 @@ export function ScenarioEditor({
                     ))}
                 </span>
                 <span className="rowActions">
-                  {event.type !== "team_availability" && (
-                    <button
-                      className="quiet"
-                      type="button"
-                      aria-label={`Edit event ${event.id}`}
-                      onClick={() => edit(event)}
-                    >
-                      Edit
-                    </button>
-                  )}
+                  <button className="quiet" type="button"
+                    aria-label={`Edit event ${event.id}`} onClick={() => edit(event)}>
+                    Edit
+                  </button>
                   <button
                     className="quiet"
                     type="button"
                     aria-label={`Remove event ${event.id}`}
                     onClick={() => {
-                      if (editingEvent === event.id) setEditingEvent(undefined);
+                      if (editingEvent === event.id) clearPendingEvent();
                       change({
                         ...draft,
                         events: draft.events.filter(
@@ -467,12 +499,28 @@ export function ScenarioEditor({
           </ul>
         </fieldset>
         <Issues issues={issues} />
+        {incompatibleEvidence.length > 0 && (
+          <div className="notice" role="alert">
+            <strong>Some observations fall outside their incident window</strong>
+            <p>Adjust the arrival times or remove these observations from the new variant.</p>
+            <ul>
+              {incompatibleEvidence.map((item) => (
+                <li key={item.id}>{item.id} · {prettyId(item.incident_id)} · minute {item.minute}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <button
           className="primary"
-          disabled={busy || (!!editingEvent && !validEvent)}
+          disabled={busy || (hasPendingEvent && !validEvent)}
         >
           {busy ? "Validating…" : "Validate and save version"}
         </button>
+        {incompatibleEvidence.length > 0 && (
+          <button className="secondary" type="submit" value="drop-incompatible-evidence" disabled={busy || (hasPendingEvent && !validEvent)}>
+            Save without incompatible observations
+          </button>
+        )}
       </form>
     </section>
   );

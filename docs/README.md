@@ -10,6 +10,7 @@ Start with [Agent handover](../agent.md) and [Roadmap](ROADMAP.md). Status label
 | [Data schema](DATA_SCHEMA.md) and [API contracts](API_CONTRACTS.md) | Implemented file/API schema and proposed Neon model |
 | [Guardrails](GUARDRAILS.md), [Security](SECURITY.md) and [Deployment](DEPLOYMENT.md) | Synthetic-only operation, security and optional private hosting |
 | [Benchmark report](BENCHMARK_REPORT.md) and [Bug and technical report](BUG_AND_TECHNICAL_REPORT.md) | Actual evidence, measurement procedure and known findings |
+| [Phase 5 research package](PHASE_5_ARCHITECTURE.md) | Published Flood cohort, benchmark commands, metrics and artifacts |
 | [Decisions](DECISIONS.md), [Module specifications](MODULE_SPECIFICATIONS.md) and [Glossary](GLOSSARY.md) | Accepted tradeoffs and vocabulary |
 | [Product and UI specification](SIMULATOR_ROADMAP.md) and [Legacy archive](legacy/README.md) | Original simulator design and historical SOS reference |
 

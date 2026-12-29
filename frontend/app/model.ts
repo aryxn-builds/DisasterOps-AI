@@ -163,6 +163,7 @@ export type RunBundle = {
   scenario: Scenario;
   runs: Partial<Record<Strategy, StrategyRun>>;
   observations: Observations | null;
+  comparison_id?: string;
 };
 export type Version = {
   key: string;
@@ -179,6 +180,7 @@ export type HistoryEntry = {
 } & (
   | { status: "completed"; bundle: RunBundle }
   | { status: "failed"; error: string }
+  | { status: "stored" | "running" }
 );
 export type View = "scenarios" | "run" | "results";
 

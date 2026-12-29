@@ -11,6 +11,9 @@
 - Hardened Phase 3 evidence binding, provider credential and response handling, per-simulation budgets and advisory stage validation. Added the matched rules cohort, pinned direct dependencies and offline CI checks.
 - Added the Phase 4 browser workbench with scenario versions, multi-strategy runs, road graph and timeline replay, decision trace, local history and JSON/CSV downloads.
 - Fixed the seven Phase 4 audit findings. Variants preserve evidence and timed edits. The workbench reopens saved replays, displays interruptions and parallel roads correctly, and validates uploaded file encoding without blocking runs that exclude agent assistance.
+- Added the Phase 5 offline paired benchmark for four frozen Flood variants and ten seeds. Exports include per-incident traces, paired metrics, failure cases, assignment audits and a standalone HTML report. Optional loopback Ollama experiments and wall-clock timings have separate evidence labels.
+- Addressed the pre-Phase 6 audit. The editor validates inherited evidence and saves pending timed changes, including team availability. The research audit checks contact and completion timestamps. Ollama uses a compact bounded reply, and saved agent decisions can be replayed offline.
+- Added the Phase 6 private hosting profile with Vercel Authentication setup, an authenticated Render Free API, Neon migrations, bounded comparison storage and saved-run recovery. Verified the stack locally against PostgreSQL and Chromium.
 - Reorganized the active handover around simulator requirements, workflow, technical architecture, AI design, schema, security, evidence and phase gates.
 
 ## Historical SOS prototype

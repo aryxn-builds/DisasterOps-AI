@@ -131,6 +131,82 @@ def test_scenarios_run_replay_results_and_export_survive_reload(workbench, chrom
         assert not external, external
 
 
+def test_variant_requires_confirmation_before_saving_incompatible_evidence(
+    workbench, chromium
+):
+    with chromium.new_context() as context:
+        page = context.new_page()
+        page.goto(workbench)
+        page.get_by_role("button", name="Clone and edit").click()
+        page.get_by_label("Variant name").fill("Later arrival variant")
+        editor = page.get_by_role("group", name="Incident conditions")
+        editor.locator("select").first.select_option(label="Incident 03")
+        page.get_by_label("Arrival minute").fill("6")
+        page.get_by_role("button", name="Validate and save version").click()
+        alert = page.get_by_role("alert").filter(has_text="observations fall outside")
+        playwright.expect(alert.get_by_text("obs-01", exact=False)).to_be_visible()
+        playwright.expect(
+            page.get_by_text("New scenario version saved.")
+        ).to_have_count(0)
+        page.get_by_role(
+            "button", name="Save without incompatible observations"
+        ).click()
+        playwright.expect(
+            page.get_by_text("New scenario version saved.")
+        ).to_be_visible()
+        page.get_by_role("link", name="Open run").click()
+        with page.expect_response(
+            lambda reply: reply.url.endswith("/runs")
+        ) as simulated:
+            page.get_by_role("button", name="Compare strategies").click()
+        assert simulated.value.status == 200
+        sidecar = simulated.value.json()["observations"]
+        assert {item["id"] for item in sidecar["observations"]} == {
+            "obs-02",
+            "obs-03",
+            "obs-04",
+            "obs-05",
+            "obs-06",
+        }
+
+
+def test_team_availability_events_can_be_edited_and_saved_without_add(
+    workbench, chromium
+):
+    with chromium.new_context() as context:
+        page = context.new_page()
+        page.goto(workbench)
+        page.get_by_role("button", name="Clone and edit").click()
+        page.get_by_label("Variant name").fill("Team event variant")
+        page.get_by_role("button", name="Edit event yard-team-paused").click()
+        page.get_by_label("Event minute").fill("38")
+        page.get_by_role("button", name="Update timed event").click()
+        page.get_by_label("Event type").select_option("team_availability")
+        page.get_by_label("Event minute").fill("79")
+        page.get_by_label("Available after event").check()
+        with page.expect_response(
+            lambda reply: reply.url.endswith("/scenarios/validate")
+        ) as saved:
+            page.get_by_role("button", name="Validate and save version").click()
+        assert saved.value.status == 200
+        events = saved.value.request.post_data_json["events"]
+        edited = next(item for item in events if item["id"] == "yard-team-paused")
+        assert edited["minute"] == 38
+        added = next(item for item in events if item["minute"] == 79)
+        assert added["type"] == "team_availability" and added["available"] is True
+        page.get_by_role("link", name="Open run").click()
+        with page.expect_response(
+            lambda reply: reply.url.endswith("/runs")
+        ) as simulated:
+            page.get_by_role("button", name="Compare strategies").click()
+        assert simulated.value.status == 200
+        trace = simulated.value.json()["runs"]["ortools"]["timeline"]
+        assert any(
+            item["type"] == "scenario_event" and item["details"]["event"] == added
+            for item in trace
+        )
+
+
 def test_import_errors_variant_edits_and_failed_runs(workbench, chromium):
     with chromium.new_context() as context:
         page = context.new_page()

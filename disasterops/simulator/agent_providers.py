@@ -9,7 +9,10 @@ from urllib.parse import urlsplit
 import httpx
 
 LIVE_CALL_LIMIT = 8
+PROMPT_VERSION = 1
+OLLAMA_PROMPT_VERSION = 2
 REQUEST_TIMEOUT_SECONDS = 4
+OLLAMA_TIMEOUT_SECONDS = 30
 RESPONSE_LIMIT = 32 * 1024
 MODES = ("fixture", "rules", "ollama", "gemini", "hosted")
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}")
@@ -20,6 +23,7 @@ LOOPBACK_AUTHORITY = re.compile(
 FAILURES = frozenset(
     {
         "invalid_credentials",
+        "invalid_timeout",
         "missing_configuration",
         "hosted_disabled",
         "invalid_endpoint",
@@ -87,6 +91,7 @@ class Endpoint:
     url: str = field(default="", repr=False)
     api_key: str = field(default="", repr=False)
     configuration_issue: str | None = None
+    timeout_seconds: int = REQUEST_TIMEOUT_SECONDS
 
     @property
     def safe_model(self) -> str | None:
@@ -145,12 +150,17 @@ class Endpoint:
                 },
             }
         else:
+            messages[0]["content"] = (
+                "Return JSON only. Copy snapshot_id exactly. Select any subset of the "
+                "allowed incident IDs supported by the given evidence or routes. "
+                "Return incident_ids as an array, using [] when none are supported."
+            )
             body = {
                 "model": model,
                 "messages": messages,
                 "format": schema,
                 "stream": False,
-                "options": {"num_predict": 2048},
+                "options": {"num_predict": 192, "temperature": 0, "num_ctx": 4096},
             }
         try:
             raw = asyncio.run(self._fetch(body, headers))
@@ -189,9 +199,9 @@ class Endpoint:
     async def _fetch(self, body: dict, headers: dict) -> bytearray:
         decoded = bytearray()
         async with (
-            asyncio.timeout(REQUEST_TIMEOUT_SECONDS),
+            asyncio.timeout(self.timeout_seconds),
             httpx.AsyncClient(
-                timeout=REQUEST_TIMEOUT_SECONDS, trust_env=False, follow_redirects=False
+                timeout=self.timeout_seconds, trust_env=False, follow_redirects=False
             ) as client,
             client.stream("POST", self.url, json=body, headers=headers) as response,
         ):
@@ -271,6 +281,14 @@ def configured_endpoints(mode: str) -> tuple[Endpoint, ...]:
     if mode == "ollama":
         url = _loopback(os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
         model = _safe_model(os.environ.get("OLLAMA_MODEL"), keys)
+        configured_timeout = os.environ.get(
+            "OLLAMA_TIMEOUT_SECONDS", str(OLLAMA_TIMEOUT_SECONDS)
+        )
+        timeout = (
+            int(configured_timeout)
+            if re.fullmatch(r"[0-9]{1,2}", configured_timeout)
+            else 0
+        )
         return (
             Endpoint(
                 "ollama",
@@ -281,8 +299,13 @@ def configured_endpoints(mode: str) -> tuple[Endpoint, ...]:
                     if not url
                     else "missing_configuration"
                     if not model
+                    else "invalid_timeout"
+                    if not 1 <= timeout <= 60
                     else None
                 ),
+                timeout_seconds=timeout
+                if 1 <= timeout <= 60
+                else OLLAMA_TIMEOUT_SECONDS,
             ),
         )
     allowed = os.environ.get("ALLOW_HOSTED_LLM") == "true"
