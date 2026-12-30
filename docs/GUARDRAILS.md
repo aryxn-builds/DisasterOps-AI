@@ -7,4 +7,4 @@
 - Keep the local runner independent of cloud services. Require authorization for hosted deployments, billable services, external sends, signed integration tests and risk-bearing actions.
 - Preserve user changes. Maintain contracts and source-backed statuses, run relevant tests and report actual outcomes and skips.
 
-See [Security](SECURITY.md), [AI architecture](AI_ARCHITECTURE.md) and the [Agent handover](../agent.md).
+See [Security](SECURITY.md), [AI architecture](AI_ARCHITECTURE.md) and the [Agent handover](agent.md).

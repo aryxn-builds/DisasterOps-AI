@@ -12,9 +12,9 @@ python -m disasterops.simulator schema
 python -m ruff check disasterops/simulator tests/test_simulator.py server.py
 ```
 
-The simulator tests exercise default startup with deliberately invalid database configuration, fixture discovery, the generated schema, strict type handling, bad references, duplicate IDs, horizon bounds, malformed and oversized inputs, redaction, CLI errors and absence of legacy routes. Duplicate JSON property regressions cover root and nested keys, escaped key spellings, redacted unknown keys and rejection before export. The Phase 0 Chromium smoke check confirmed keyboard navigation, no horizontal overflow at 320 px and local-only resources. Start `python server.py` for a loopback smoke check. Results and measured input validation costs belong in the [Benchmark report](docs/BENCHMARK_REPORT.md).
+The simulator tests exercise default startup with deliberately invalid database configuration, fixture discovery, the generated schema, strict type handling, bad references, duplicate IDs, horizon bounds, malformed and oversized inputs, redaction, CLI errors and absence of legacy routes. Duplicate JSON property regressions cover root and nested keys, escaped key spellings, redacted unknown keys and rejection before export. The Phase 0 Chromium smoke check confirmed keyboard navigation, no horizontal overflow at 320 px and local-only resources. Start `python server.py` for a loopback smoke check. Results and measured input validation costs belong in the [Benchmark report](BENCHMARK_REPORT.md).
 
-Run `python -m pytest -q` to exercise the complete active simulator suite. Historical SOS tests are available through the [Git archive](docs/legacy/README.md).
+Run `python -m pytest -q` to exercise the complete active simulator suite. Historical SOS tests are available through the [Git archive](legacy/README.md).
 
 ## Phase 1 checks
 
@@ -33,7 +33,7 @@ python -m pytest -q tests/test_simulation_engine.py
 python -m disasterops.simulator compare --output-dir artifacts/flood-v1-phase2
 ```
 
-Check that a known small case reaches its optimum, reservations stay within aggregate capacity, corrupted or conflicting batches are rejected, and a forced solver timeout uses the recorded fallback. One-way regression cases exercise visit reordering, an alternate facility, shared facility capacity and insufficient time for both trips. Compare both Flood v1 runs and replay all artifacts byte-for-byte. Keep one-scenario timing evidence separate from the research cohort. [Benchmark report](docs/BENCHMARK_REPORT.md)
+Check that a known small case reaches its optimum, reservations stay within aggregate capacity, corrupted or conflicting batches are rejected, and a forced solver timeout uses the recorded fallback. One-way regression cases exercise visit reordering, an alternate facility, shared facility capacity and insufficient time for both trips. Compare both Flood v1 runs and replay all artifacts byte-for-byte. Keep one-scenario timing evidence separate from the research cohort. [Benchmark report](BENCHMARK_REPORT.md)
 
 ## Phase 3 checks
 
@@ -63,7 +63,7 @@ python -m pytest -q
 
 The pre-Phase 5 regressions check new and legacy Flood variants with inherited evidence, saving an open timed event edit, disabling assistance after an invalid upload, strict UTF-8 imports, reopening a saved replay without a run request, clearing interrupted routes and rendering parallel closed and open paths separately.
 
-The workbench CI job builds and type-checks the static frontend and runs the local run API and browser suites with Chromium. See the [Simulator CI workflow](.github/workflows/simulator-ci.yml).
+The workbench CI job builds and type-checks the static frontend and runs the local run API and browser suites with Chromium. See the [Simulator CI workflow](../.github/workflows/simulator-ci.yml).
 
 ## Phase 5 checks
 
@@ -77,4 +77,4 @@ Run the full offline cohort in two new directories. Compare the relative filenam
 
 `tests/test_hosted.py` covers direct credential denial, version immutability, idempotency conflicts, overlapping comparisons, expired-job recovery, result exports and fixture-only execution. The default suite uses a temporary SQLite database. Set `SIM_TEST_POSTGRES_URL` to a disposable PostgreSQL server bound to `127.0.0.1` to exercise the Alembic migrations and the PostgreSQL transaction path. The tests create fresh databases on that server.
 
-Build the hosted frontend using `npm --prefix frontend run build:hosted`. The local hosted-mode smoke test uses a disposable PostgreSQL server and Render-style API with a restricted SQL role. It checks the proxy, cross-origin denial, a fresh-browser reload, saved replay and CSV parity. Run the [deployed acceptance checks](docs/DEPLOYMENT.md#release-verification) separately after provisioning.
+Build the hosted frontend using `npm --prefix frontend run build:hosted`. The local hosted-mode smoke test uses a disposable PostgreSQL server and the FastAPI application with a restricted SQL role. It checks the proxy, cross-origin denial, OR-Tools execution, fresh-browser reload, saved replay and CSV parity. Run the [deployed acceptance checks](DEPLOYMENT.md#release-verification) with both Vercel projects provisioned.

@@ -10,7 +10,7 @@ This is the active implementation sequence for the local-first research simulato
 | 3. Multi-agent | **Implemented** | Three typed LangGraph stages, fixture mode, optional Ollama and Grok/Gemini adapters, bounded evidence-backed priorities, trace and fallback. Offline and mock transport checks passed. The pre-Phase 6 recheck includes one measured local Ollama case. |
 | 4. Product UI | **Implemented** | Scenarios, Run and Results with local versioning, recorded graph and timeline replay, comparison, trace and exports. Chromium and local API regression checks cover the browser workflow. |
 | 5. Research package | **Implemented** | Four frozen Flood variants and ten paired seeds. Local CLI archives inputs, trace, per-case metrics, paired comparisons, failure cases and an HTML report. The default benchmark is offline. Ollama is an explicit optional cohort. |
-| 6. Optional private hosting | **Implemented and locally verified** | Vercel proxy, Render Free blueprint, Neon-compatible migrations and durable comparisons. Local PostgreSQL and Chromium checks passed. Provider provisioning, deployed access and cold-start verification are pending. |
+| 6. Optional private hosting | **Implemented and locally verified** | Vercel Hobby Next.js and FastAPI projects, Trusted Sources, Neon migrations and durable comparisons. Local verification covers database persistence, API denial and OR-Tools. Deployment protection and live endpoint verification require the hosted projects. |
 
 [Phase 1 architecture](PHASE_1_ARCHITECTURE.md) defines the clock, routing policy, run contract and acceptance cases.
 

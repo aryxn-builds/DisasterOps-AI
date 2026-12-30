@@ -21,4 +21,4 @@ The TypeScript workbench is built in `frontend/out`. The Python server serves th
 
 The run endpoint accepts one batch at a time and checks a shared 20-second deadline at simulation ticks and solver batches. A timed-out browser run returns an explicit failure. Browser assistance is pinned to fixture mode. CLI configuration controls optional local or hosted providers. Hosted storage, browser authentication and remotely running simulations belong to Phase 6.
 
-See [user flow](USER_FLOW.md), [API contracts](API_CONTRACTS.md), [security](SECURITY.md) and [testing strategy](../TESTING_STRATEGY.md).
+See [user flow](USER_FLOW.md), [API contracts](API_CONTRACTS.md), [security](SECURITY.md) and [testing strategy](TESTING_STRATEGY.md).

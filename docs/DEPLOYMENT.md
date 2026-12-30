@@ -12,7 +12,7 @@ Use the loopback URL printed by the server. The file-based Phase 0 runtime does 
 
 ## Optional private demo
 
-Use one Neon Free project, one Render Free web service and one Vercel Hobby project for personal research. Enable **All Deployments → Vercel Authentication** before uploading this application to Vercel. The setting covers production, previews, aliases and generated deployment URLs, and Vercel currently offers it on Hobby. The workbench relies on this platform gate for reviewer sign-in. Keep project access limited to approved reviewers. [Vercel protection](https://vercel.com/docs/deployment-protection) · [Free production protection](https://vercel.com/changelog/protect-production-deployments-for-free-on-every-plan) · [Hobby plan](https://vercel.com/docs/plans/hobby).
+Use two projects in the same Vercel Hobby account and one Neon Free project for private personal research. One Vercel project serves the Next.js workbench and the other runs FastAPI as a Python Function. Enable **All Deployments → Vercel Authentication** on both projects before their first deployments. This covers production, previews, aliases and generated URLs. Keep reviewer access limited to approved accounts. [Vercel FastAPI support](https://vercel.com/docs/frameworks/backend/fastapi) · [Deployment Protection](https://vercel.com/docs/deployment-protection) · [Hobby plan](https://vercel.com/docs/plans/hobby).
 
 ### Provision and migrate Neon
 
@@ -26,29 +26,31 @@ Use one Neon Free project, one Render Free web service and one Vercel Hobby proj
 
 3. Run [grant_runtime.sql](../hosted_migrations/grant_runtime.sql) as the migration owner. Only the deployed runtime receives the **pooled** `sim_runtime` connection string. The driver uses certificate and hostname verification, required channel binding and Neon's transaction pooler. The migration connection uses the direct endpoint. [Neon plans](https://neon.com/docs/introduction/plans) · [Neon pooling](https://neon.com/docs/connect/connection-pooling).
 
-### Configure Render and Vercel
+### Configure the Vercel projects
 
-Generate the shared token locally with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Paste it directly into the two provider secret stores. Use a protected channel for release access and keep the token and database passwords out of chat, Git and frontend build variables.
+Generate the shared token locally with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Set it as a server-side environment variable in both Vercel projects. Put the database password into the backend project's environment. Keep secrets out of chat, Git and `NEXT_PUBLIC_*` variables.
 
-| Provider | Settings |
+| Vercel project | Settings |
 | --- | --- |
-| Render Free | Connect the approved source branch with [render.yaml](../render.yaml). Use `plan: free`, the listed start/build commands, `/healthz`, and manual deploys. Add `DATABASE_URL` (pooled Neon runtime role) and `SIM_INTERNAL_TOKEN`. |
-| Vercel Hobby | Set root directory to `frontend`. Use the Next.js preset and `npm run build:hosted` from [vercel.json](../frontend/vercel.json). Add server-side `RENDER_API_URL` (HTTPS `*.onrender.com` origin) and `SIM_INTERNAL_TOKEN`. Enable All Deployments protection before the first deployment. |
+| FastAPI backend | Import `phase-6-hosting` using the repository root and the FastAPI preset. The root [vercel.json](../vercel.json) selects the function options, [app.py](../app.py) exports the ASGI app, and `.python-version` selects Python 3.14. Add `DATABASE_URL` (pooled Neon runtime role) and `SIM_INTERNAL_TOKEN`. |
+| Next.js frontend | Import the same branch with root directory `frontend` and the Next.js preset. Use the hosted build in [frontend/vercel.json](../frontend/vercel.json). Set `SIM_API_URL` to the backend's `https://<project>.vercel.app` origin and add the same `SIM_INTERNAL_TOKEN`. |
 
-Keep the Render backend public only at the network level. Its data and run routes enforce the shared credential, and its unauthenticated health endpoint returns a minimal status. The Vercel proxy allows only simulator operations, checks the origin of browser writes and forwards no browser cookies or authorization headers. Hosted runs use fixture agents and need no Grok, Gemini or Ollama credentials.
+For a production demo, set `phase-6-hosting` as the production branch on both Vercel projects. For a preview demo, point the frontend Preview environment at the backend Preview origin and scope Trusted Sources to that environment pair. [Vercel branch deployments](https://vercel.com/docs/git).
 
-Render Free sleeps after 15 idle minutes and may take about a minute to wake. Keep the service on Free, avoid keep-alive traffic and run larger batches locally. Keep paid services and top-ups off and confirm that the current account permits each selected free tier before provisioning. [Render Free](https://render.com/docs/free) · [Vercel Hobby limits](https://vercel.com/docs/plans/hobby) · [Neon plans](https://neon.com/docs/introduction/plans).
+In the **backend** project's **Settings → Deployment Protection → Trusted Sources**, authorize the **frontend** project in the same account. Keep the frontend and backend environments matched, such as Production to Production. Enable Vercel OIDC on the frontend project. The proxy obtains a short-lived workload token server-side. The backend additionally checks `SIM_INTERNAL_TOKEN` on all data routes. The proxy allows only simulator routes, checks browser write origins and forwards no browser cookies or authorization headers. Hosted runs use fixture agents. [Trusted Sources](https://vercel.com/docs/deployment-protection/methods-to-bypass-deployment-protection#trusted-sources) · [Vercel OIDC](https://vercel.com/docs/oidc).
+
+Use a Vercel function region near the chosen Neon branch and run larger benchmarks locally. The hosted comparison deadline is 20 seconds and each result bundle is capped at 2 MiB. Verify that the deployed Python bundle fits the standard 500 MB uncompressed limit. Keep both projects on Hobby and the database on Neon Free. [Function limits](https://vercel.com/docs/functions/limitations) · [Vercel Hobby limits](https://vercel.com/docs/plans/hobby) · [Neon plans](https://neon.com/docs/introduction/plans).
 
 ### Release verification
 
 1. Check each preview, production alias and generated URL from a signed-out browser. This passive smoke command verifies anonymous denial without credentials. Run it against your own approved demo URLs after provisioning.
 
    ```powershell
-   python scripts/check_private_hosting.py --vercel-url https://PROJECT.vercel.app --vercel-url https://DEPLOYMENT.vercel.app --render-url https://SERVICE.onrender.com
+   python scripts/check_private_hosting.py --vercel-url https://FRONTEND.vercel.app --backend-url https://BACKEND.vercel.app
    ```
 
-2. Sign in as an approved Vercel reviewer. Save a synthetic variant, compare strategies, reload in a fresh authorized browser, reopen replay and download a CSV. Verify the hosted result is fixture-only. Sign out and verify the saved URL and direct export still require access.
-3. After 15 idle minutes, measure the first authorized request and confirm already-saved comparisons are available after wake-up. The application gives a retry message when the service returns a warm-up page or there is a connection failure. If interrupted, a comparison is marked failed after its lease on the next status check or start. An explicit new run uses a new idempotency key.
+2. Repeat `--vercel-url` and `--backend-url` for generated deployment URLs and aliases. Then sign in as an approved reviewer. Save a synthetic variant, run all three strategies, reload in a fresh authorized browser and download a replay CSV. Check that the optimizer manifest identifies OR-Tools CP-SAT and that the agent manifest says `fixture`. Sign out and recheck the saved URL and direct API.
+3. After an idle interval, measure the first authorized request and confirm already-saved comparisons are available. The application gives a retry message on upstream connection or authentication failures. If interrupted, a comparison is marked failed after its lease on the next check or start. An explicit new run uses a new idempotency key.
 4. Verify the provider dashboards show only the intended free projects and review their usage. The runtime caps stored versions and comparisons to keep the demo bounded. Keep JSON/CSV copies and use the local runner for experiments and outages.
 
-The local PostgreSQL and browser verification is recorded in the [benchmark report](BENCHMARK_REPORT.md). The provider sign-in, hosted cold start and quota checks apply to the deployed projects. [Legacy operations](legacy/README.md) apply only to the old SOS app.
+The local PostgreSQL and browser verification is recorded in the [benchmark report](BENCHMARK_REPORT.md). Vercel reviewer sign-in, Trusted Sources and Neon endpoint connectivity require deployed-project verification. [Legacy operations](legacy/README.md) apply only to the old SOS app.

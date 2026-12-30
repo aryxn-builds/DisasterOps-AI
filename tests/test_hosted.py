@@ -1,4 +1,5 @@
 import csv
+import importlib
 import io
 import os
 import threading
@@ -101,6 +102,24 @@ def test_direct_api_access_requires_proxy_credential(hosted):
         and response.headers["cache-control"] == "private, no-store"
     )
     assert client.get("/openapi.json", headers=authorized).status_code == 404
+
+
+def test_vercel_entry_point_keeps_catalogue_behind_server_credential(monkeypatch):
+    token = token_urlsafe(32)
+    database_password = token_urlsafe(24)
+    monkeypatch.setenv("SIM_INTERNAL_TOKEN", token)
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        f"postgresql://test_role:{database_password}@ep-example-pooler.us-east-1.aws.neon.tech/test_db",
+    )
+    entry_point = importlib.import_module("app")
+    with TestClient(entry_point.app) as client:
+        assert client.get(PREFIX + "/scenarios").status_code == 403
+        response = client.get(
+            PREFIX + "/scenarios", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200
+        assert response.json()[0]["id"] == "flood-v1"
 
 
 def test_hosted_versions_comparison_idempotency_exports_and_fixture_mode(

@@ -21,7 +21,7 @@ The root page serves the local workbench and `/openapi.json` provides the API in
 
 ## Private hosted routes
 
-The standalone Render API enforces the server-only bearer credential on all routes except `GET /healthz`, which returns a minimal liveness result. The Vercel proxy forwards catalogue, validation and hosted operations. Vercel Authentication controls browser access. The proxy requires the same origin for writes and uses `private, no-store` responses.
+The standalone FastAPI Vercel Function enforces the server-only bearer credential on all routes except `GET /healthz`. Vercel All Deployments protection also covers liveness. The frontend proxy forwards catalogue, validation and hosted operations with a Vercel Trusted Sources OIDC token. Browser writes require the same origin. Hosted responses use `private, no-store`.
 
 | Hosted method | Input and result |
 | --- | --- |

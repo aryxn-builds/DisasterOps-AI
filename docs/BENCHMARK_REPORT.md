@@ -1,5 +1,11 @@
 # Simulator benchmark report
 
+## Vercel-only hosting recheck
+
+The local and hosted Next.js builds and TypeScript check passed. The full simulator suite passed **116 tests** against disposable PostgreSQL. At 390 px, a fresh Chromium context reopened a hosted comparison and downloaded the same CSV bytes. OR-Tools CP-SAT served 29 of 37 demand units on the tested Flood variant and recorded optimal batches. Fixture assistance was used.
+
+Local access checks rejected direct API requests without the bearer token and foreign-origin browser writes. A simulated Vercel workload identity verified that the proxy attaches both server credentials, keeps them out of the response and fails closed for a missing identity or an invalid backend origin. Actual Vercel Authentication and Trusted Sources remain hosted acceptance checks. The resolved Linux x86-64 Python 3.14 dependency install occupied about 369 MB before Vercel packaging. [Deployment verification](DEPLOYMENT.md#release-verification).
+
 ## Phase 6 local hosting verification
 
 The full suite passed **115 tests** including the local Chromium flow. The static frontend and hosted Next.js profile both built successfully. TypeScript, Ruff, Python compilation, `pip check` and Git whitespace checks passed. The full suite reported three dependency deprecation warnings.
@@ -8,7 +14,7 @@ Four hosted backend tests also passed against a disposable PostgreSQL instance. 
 
 In the hosted profile at 390 px, Chromium saved a Flood variant, ran all three browser strategies against PostgreSQL, reopened the comparison in a fresh context and downloaded matching CSV bytes. The local forwarding route rejected a foreign-origin write. Direct protected API requests without the bearer credential returned `403`.
 
-Live Vercel Authentication, public Render cold start, Neon endpoint connectivity and provider usage remain deployment acceptance checks. The local run used a disposable PostgreSQL instance and a deployed-profile Next.js server on loopback. [Release verification](DEPLOYMENT.md#release-verification).
+The local run used disposable PostgreSQL and a hosted-profile Next.js server on loopback. Live deployment protection, hosted cold start, Neon runtime connectivity and provider usage remain separate acceptance checks. [Release verification](DEPLOYMENT.md#release-verification).
 
 ## Pre-Phase 6 recheck
 

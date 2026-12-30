@@ -44,10 +44,10 @@ Use `replay-agent <archived-run-directory> --output-dir <new-directory>` to repr
 
 ## Optional private hosting
 
-The hosted profile adds Vercel Authentication, a Render Free API and persistent comparison history on Neon Free. See the [deployment guide](docs/DEPLOYMENT.md) for provider settings, credentials and access verification. The hosted profile was exercised locally against PostgreSQL. Live deployments require provider accounts and an approved release branch.
+The private hosted profile uses two Vercel Hobby projects for the Next.js workbench and the FastAPI simulator. Neon Free persists versions and comparisons. See the [deployment guide](docs/DEPLOYMENT.md) for the access controls, environment variables and release checks.
 
 ## For developers
 
-Start with [AGENTS.md](AGENTS.md), [Agent handover](agent.md) and the [documentation index](docs/README.md). See [Testing strategy](TESTING_STRATEGY.md) for checks and [Benchmark report](docs/BENCHMARK_REPORT.md) for measured results.
+Start with [AGENTS.md](AGENTS.md), [Agent handover](docs/agent.md) and the [documentation index](docs/README.md). See [Testing strategy](docs/TESTING_STRATEGY.md) for checks and [Benchmark report](docs/BENCHMARK_REPORT.md) for measured results.
 
 [Historical SOS prototype](docs/legacy/README.md) points to the archived branch and its original setup.

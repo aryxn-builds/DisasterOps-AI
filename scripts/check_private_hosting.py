@@ -6,12 +6,12 @@ from urllib.parse import urlsplit
 import httpx
 
 
-def origin(value: str, suffix: str) -> str:
+def origin(value: str) -> str:
     url = urlsplit(value)
     if (
         url.scheme != "https"
         or not url.hostname
-        or not url.hostname.endswith(suffix)
+        or not url.hostname.endswith(".vercel.app")
         or url.username
         or url.password
         or url.port
@@ -19,7 +19,7 @@ def origin(value: str, suffix: str) -> str:
         or url.query
         or url.fragment
     ):
-        raise ValueError(f"Use the HTTPS provider origin ending in {suffix}")
+        raise ValueError("Use an HTTPS vercel.app origin")
     return f"https://{url.hostname}"
 
 
@@ -42,43 +42,40 @@ def main() -> int:
         required=True,
         help="Repeat for each alias and generated URL",
     )
-    parser.add_argument("--render-url", required=True)
+    parser.add_argument(
+        "--backend-url",
+        action="append",
+        required=True,
+        help="Repeat for each private API alias and generated URL",
+    )
     args = parser.parse_args()
     try:
-        frontends = [origin(value, ".vercel.app") for value in args.vercel_url]
-        render = origin(args.render_url, ".onrender.com")
+        frontends = [origin(value) for value in args.vercel_url]
+        backends = [origin(value) for value in args.backend_url]
     except ValueError as error:
         parser.error(str(error))
     passed = True
-    with httpx.Client(timeout=110, follow_redirects=False, trust_env=False) as client:
-        for frontend in frontends:
-            for path in ("/", "/api/v1/sim/scenarios", "/api/v1/sim/comparisons"):
-                response = client.get(frontend + path)
-                denied = protected(response)
-                passed &= denied
-                print(
-                    f"{'PASS' if denied else 'FAIL'} {frontend}{path} returned {response.status_code}"
-                )
-        response = client.get(render + "/healthz")
-        healthy = (
-            response.status_code == 200
-            and response.headers.get("content-type", "").startswith("application/json")
-            and response.json() == {"status": "ok"}
-        )
-        passed &= healthy
-        print(
-            f"{'PASS' if healthy else 'FAIL'} Render health returned {response.status_code}"
-        )
-        for path in (
-            "/api/v1/sim/scenarios",
-            "/api/v1/sim/versions",
-            "/api/v1/sim/comparisons",
-        ):
-            response = client.get(render + path)
-            denied = response.status_code == 403
+    endpoints = [
+        host + path
+        for host in frontends
+        for path in ("/", "/api/v1/sim/scenarios", "/api/v1/sim/comparisons")
+    ] + [
+        host + path
+        for host in backends
+        for path in ("/healthz", "/api/v1/sim/scenarios", "/api/v1/sim/comparisons")
+    ]
+    with httpx.Client(timeout=65, follow_redirects=False, trust_env=False) as client:
+        for endpoint in endpoints:
+            try:
+                response = client.get(endpoint)
+            except httpx.RequestError:
+                print(f"FAIL {endpoint} could not be reached")
+                passed = False
+                continue
+            denied = protected(response)
             passed &= denied
             print(
-                f"{'PASS' if denied else 'FAIL'} Render {path} returned {response.status_code}"
+                f"{'PASS' if denied else 'FAIL'} {endpoint} returned {response.status_code}"
             )
     return 0 if passed else 1
 

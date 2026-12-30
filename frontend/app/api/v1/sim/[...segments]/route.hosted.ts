@@ -1,7 +1,8 @@
+import { getVercelOidcToken } from "@vercel/oidc";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 75;
 
 const noStore = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const maxRequestBytes = 321 * 1024;
@@ -15,9 +16,9 @@ function error(status: number, detail: string) {
 
 function upstreamOrigin(): URL | null {
   try {
-    const url = new URL(process.env.RENDER_API_URL ?? "");
+    const url = new URL(process.env.SIM_API_URL ?? "");
     if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
-    if (url.protocol === "https:" && /^[a-z0-9-]+\.onrender\.com$/.test(url.hostname) && !url.port) return url;
+    if (url.protocol === "https:" && /^[a-z0-9-]+\.vercel\.app$/.test(url.hostname) && !url.port) return url;
     // A local hosted-mode test can point to a disposable loopback API.
     if (process.env.VERCEL !== "1" && url.protocol === "http:" && url.hostname === "127.0.0.1") return url;
   } catch {
@@ -62,9 +63,14 @@ async function forward(request: Request, context: { params: Promise<{ segments: 
   }
   const origin = upstreamOrigin();
   const token = process.env.SIM_INTERNAL_TOKEN ?? "";
-  if (!origin || !/^[A-Za-z0-9_-]{43,128}$/.test(token)) return error(503, "Private simulator configuration is incomplete");
+  if (!origin || origin.host === request.headers.get("host") || !/^[A-Za-z0-9_-]{43,128}$/.test(token)) {
+    return error(503, "Private simulator configuration is incomplete");
+  }
   const headers = new Headers({ Authorization: `Bearer ${token}` });
   try {
+    if (origin.protocol === "https:") {
+      headers.set("x-vercel-trusted-oidc-idp-token", await getVercelOidcToken());
+    }
     let payload: Uint8Array<ArrayBuffer> | undefined;
     if (posting) {
       const data = await body(request);
@@ -76,7 +82,7 @@ async function forward(request: Request, context: { params: Promise<{ segments: 
     }
     const response = await fetch(new URL(`/api/v1/sim/${path}`, origin), {
       method: request.method, headers, body: payload, redirect: "error",
-      signal: AbortSignal.timeout(110_000), cache: "no-store",
+      signal: AbortSignal.timeout(65_000), cache: "no-store",
     });
     const type = response.headers.get("content-type") ?? "";
     if (!type.startsWith("application/json") && !type.startsWith("text/csv")) {
