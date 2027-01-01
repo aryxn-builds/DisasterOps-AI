@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "id": "flood-v1",
+  "title": "Synthetic flood: closures and capacity drop",
+  "seed": 42,
+  "horizon_minutes": 120,
+  "nodes": [
+    {"id": "west", "x": 10, "y": 22},
+    {"id": "north", "x": 32, "y": 18},
+    {"id": "bridge", "x": 49, "y": 34},
+    {"id": "east", "x": 78, "y": 25},
+    {"id": "market", "x": 71, "y": 48},
+    {"id": "south", "x": 35, "y": 76},
+    {"id": "yard", "x": 53, "y": 65},
+    {"id": "ridge", "x": 88, "y": 68},
+    {"id": "loop", "x": 18, "y": 53}
+  ],
+  "edges": [
+    {"id": "west-north", "from_node": "west", "to_node": "north", "travel_minutes": 7},
+    {"id": "north-west", "from_node": "north", "to_node": "west", "travel_minutes": 7},
+    {"id": "north-bridge", "from_node": "north", "to_node": "bridge", "travel_minutes": 8},
+    {"id": "bridge-north", "from_node": "bridge", "to_node": "north", "travel_minutes": 8},
+    {"id": "bridge-east", "from_node": "bridge", "to_node": "east", "travel_minutes": 6},
+    {"id": "east-bridge", "from_node": "east", "to_node": "bridge", "travel_minutes": 6},
+    {"id": "east-market", "from_node": "east", "to_node": "market", "travel_minutes": 6},
+    {"id": "market-east", "from_node": "market", "to_node": "east", "travel_minutes": 6},
+    {"id": "market-ridge", "from_node": "market", "to_node": "ridge", "travel_minutes": 8},
+    {"id": "ridge-market", "from_node": "ridge", "to_node": "market", "travel_minutes": 8},
+    {"id": "yard-market", "from_node": "yard", "to_node": "market", "travel_minutes": 14},
+    {"id": "market-yard", "from_node": "market", "to_node": "yard", "travel_minutes": 14},
+    {"id": "yard-south", "from_node": "yard", "to_node": "south", "travel_minutes": 9},
+    {"id": "south-yard", "from_node": "south", "to_node": "yard", "travel_minutes": 9},
+    {"id": "south-loop", "from_node": "south", "to_node": "loop", "travel_minutes": 8},
+    {"id": "loop-south", "from_node": "loop", "to_node": "south", "travel_minutes": 8},
+    {"id": "loop-west", "from_node": "loop", "to_node": "west", "travel_minutes": 6},
+    {"id": "west-loop", "from_node": "west", "to_node": "loop", "travel_minutes": 6},
+    {"id": "bridge-yard", "from_node": "bridge", "to_node": "yard", "travel_minutes": 10}
+  ],
+  "incidents": [
+    {"id": "incident-01", "node_id": "north", "arrival_minute": 1, "demand": 2, "urgency": "urgent", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-02", "node_id": "market", "arrival_minute": 3, "demand": 1, "urgency": "critical", "required_capability": "medical_transport", "care_level": "critical"},
+    {"id": "incident-03", "node_id": "west", "arrival_minute": 5, "demand": 2, "urgency": "routine", "required_capability": "medical_transport", "care_level": "general"},
+    {"id": "incident-04", "node_id": "bridge", "arrival_minute": 8, "demand": 3, "urgency": "urgent", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-05", "node_id": "east", "arrival_minute": 11, "demand": 1, "urgency": "critical", "required_capability": "medical_transport", "care_level": "critical"},
+    {"id": "incident-06", "node_id": "south", "arrival_minute": 14, "demand": 2, "urgency": "urgent", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-07", "node_id": "ridge", "arrival_minute": 18, "demand": 2, "urgency": "urgent", "required_capability": "medical_transport", "care_level": "general"},
+    {"id": "incident-08", "node_id": "loop", "arrival_minute": 21, "demand": 2, "urgency": "routine", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-09", "node_id": "east", "arrival_minute": 24, "demand": 1, "urgency": "critical", "required_capability": "medical_transport", "care_level": "critical"},
+    {"id": "incident-10", "node_id": "market", "arrival_minute": 27, "demand": 3, "urgency": "urgent", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-11", "node_id": "yard", "arrival_minute": 31, "demand": 1, "urgency": "routine", "required_capability": "medical_transport", "care_level": "general"},
+    {"id": "incident-12", "node_id": "north", "arrival_minute": 33, "demand": 2, "urgency": "critical", "required_capability": "medical_transport", "care_level": "critical"},
+    {"id": "incident-13", "node_id": "bridge", "arrival_minute": 37, "demand": 3, "urgency": "urgent", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-14", "node_id": "ridge", "arrival_minute": 41, "demand": 2, "urgency": "routine", "required_capability": "medical_transport", "care_level": "general"},
+    {"id": "incident-15", "node_id": "market", "arrival_minute": 46, "demand": 2, "urgency": "critical", "required_capability": "medical_transport", "care_level": "critical"},
+    {"id": "incident-16", "node_id": "south", "arrival_minute": 49, "demand": 2, "urgency": "urgent", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-17", "node_id": "east", "arrival_minute": 55, "demand": 1, "urgency": "urgent", "required_capability": "medical_transport", "care_level": "general"},
+    {"id": "incident-18", "node_id": "west", "arrival_minute": 59, "demand": 2, "urgency": "routine", "required_capability": "water_rescue", "care_level": "general"},
+    {"id": "incident-19", "node_id": "loop", "arrival_minute": 64, "demand": 1, "urgency": "critical", "required_capability": "medical_transport", "care_level": "critical"},
+    {"id": "incident-20", "node_id": "yard", "arrival_minute": 71, "demand": 2, "urgency": "urgent", "required_capability": "water_rescue", "care_level": "general"}
+  ],
+  "teams": [
+    {"id": "team-west", "node_id": "west", "capabilities": ["water_rescue"], "available": true},
+    {"id": "team-south", "node_id": "south", "capabilities": ["water_rescue", "medical_transport"], "available": true},
+    {"id": "team-east", "node_id": "east", "capabilities": ["medical_transport"], "available": true},
+    {"id": "team-yard", "node_id": "yard", "capabilities": ["water_rescue", "medical_transport"], "available": true}
+  ],
+  "facilities": [
+    {"id": "facility-west", "node_id": "west", "care_levels": ["general"], "capacity": 16},
+    {"id": "facility-east", "node_id": "east", "care_levels": ["general", "critical"], "capacity": 14},
+    {"id": "facility-south", "node_id": "south", "care_levels": ["general", "critical"], "capacity": 8}
+  ],
+  "events": [
+    {"id": "bridge-outbound-closed", "type": "road_status", "minute": 20, "edge_id": "bridge-east", "closed": true},
+    {"id": "bridge-inbound-closed", "type": "road_status", "minute": 20, "edge_id": "east-bridge", "closed": true},
+    {"id": "east-capacity-drops", "type": "facility_capacity", "minute": 29, "facility_id": "facility-east", "capacity": 5},
+    {"id": "yard-team-paused", "type": "team_availability", "minute": 37, "team_id": "team-yard", "available": false},
+    {"id": "yard-team-returns", "type": "team_availability", "minute": 54, "team_id": "team-yard", "available": true},
+    {"id": "bridge-outbound-reopens", "type": "road_status", "minute": 63, "edge_id": "bridge-east", "closed": false},
+    {"id": "bridge-inbound-reopens", "type": "road_status", "minute": 63, "edge_id": "east-bridge", "closed": false}
+  ]
+}
