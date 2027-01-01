@@ -50,6 +50,7 @@ node_modules/
 /frontend/next-env.d.ts
 /frontend/*.tsbuildinfo
 .uv-cache/
+.vercel/
 *.log
 *.sqlite
 *.sqlite3

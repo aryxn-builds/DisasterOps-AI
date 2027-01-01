@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from math import ceil
 from statistics import median
-from time import monotonic
+from time import monotonic, perf_counter
 from typing import TYPE_CHECKING, Literal
 
 from .candidate_validation import validate_candidates
@@ -32,6 +33,7 @@ AGENT_STRATEGY = "agent-assisted"
 BASELINE_VERSION = 2
 URGENCY = {"critical": 0, "urgent": 1, "routine": 2}
 Strategy = Literal["nearest-reachable", "ortools", "agent-assisted"]
+TimingRecorder = Callable[[str, str, float], None]
 
 if TYPE_CHECKING:
     from .agents import AgentAdvisor
@@ -124,6 +126,7 @@ class Simulation:
         agent: AgentAdvisor | None = None,
         *,
         deadline: float | None = None,
+        record_timing: TimingRecorder | None = None,
     ):
         if (strategy == AGENT_STRATEGY) != (agent is not None):
             raise ValueError(
@@ -133,6 +136,7 @@ class Simulation:
         self.strategy = strategy
         self.agent = agent.for_simulation(scenario) if agent is not None else None
         self.deadline = deadline
+        self.record_timing = record_timing
         self.roads = RoadNetwork(scenario.nodes, scenario.edges)
         self.edges = {edge.id: edge for edge in scenario.edges}
         self.teams = {
@@ -351,10 +355,13 @@ class Simulation:
             if self.agent is not None and options:
                 priorities, audit = self.agent.advise(snapshot, options)
                 self._record("agent_decision", **audit)
+            started = perf_counter() if self.record_timing else None
             if priorities:
                 result = solve_batch(snapshot, options, priority_overrides=priorities)
             else:
                 result = solve_batch(snapshot, options)
+            if self.record_timing and started is not None:
+                self.record_timing("solver", result.status, perf_counter() - started)
             candidates = result.candidates
             issues = validate_candidates(snapshot, candidates)
             fallback = None
@@ -469,5 +476,8 @@ def run_simulation(
     *,
     agent: AgentAdvisor | None = None,
     deadline: float | None = None,
+    record_timing: TimingRecorder | None = None,
 ) -> RunResult:
-    return Simulation(scenario, strategy, agent, deadline=deadline).run()
+    return Simulation(
+        scenario, strategy, agent, deadline=deadline, record_timing=record_timing
+    ).run()

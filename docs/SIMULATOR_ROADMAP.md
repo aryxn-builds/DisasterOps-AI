@@ -12,7 +12,7 @@ Create a synthetic disaster scenario, change conditions, compare allocation stra
 | Research | Compare nearest reachable dispatch, deterministic optimization and multi-agent-assisted optimization under matched conditions. |
 | Interface | White canvas, near-black text, restrained blue actions and a small teal accent. Three views with a consistent layout. |
 | Local run | Python simulation and a local web interface. JSON fixtures and artifacts allow an offline run after dependencies are installed. |
-| Optional hosted demo | Vercel Hobby frontend, Render Free FastAPI backend and Neon Free PostgreSQL. Access restricted to invited reviewers. |
+| Optional hosted demo | Separate Vercel Hobby projects for Next.js and FastAPI, with Neon Free PostgreSQL. Access restricted to invited reviewers. |
 | Models | Grok first and Gemini second in authorized hosted demo mode. The zero-spend default uses deterministic fixtures, with local model support for a live AI experiment. |
 
 ### Scope decision
@@ -153,7 +153,7 @@ On timeout, rate limit, upstream 5xx or invalid structured output, use one attem
 | Layer | Selected stack |
 | --- | --- |
 | Frontend | Next.js, React and TypeScript on Vercel. CSS Modules and design tokens. Chart.js with an accessible results table for every chart. Canvas for the small synthetic road graph. |
-| Backend | Python, FastAPI, Uvicorn and Pydantic on Render. Reuse backend conventions and keep simulator code in an independent module and app entry point. |
+| Backend | Python, FastAPI and Pydantic on Vercel Functions. Uvicorn serves the local development runtime. |
 | Domain engine | Event queue in Python, NetworkX for routing, OR-Tools CP-SAT for allocation and a deterministic candidate validator. |
 | Agent orchestration | LangGraph, typed state, Grok/Gemini adapters over their SDKs, and an optional Ollama adapter. Fixture adapter for tests and the zero-key demo. |
 | Persistence | Local versioned JSON/CSV for experiments. Neon PostgreSQL for hosted scenario versions and run history. SQLAlchemy and Alembic with a small isolated simulator schema. |
@@ -164,28 +164,28 @@ On timeout, rate limit, upstream 5xx or invalid structured output, use one attem
 - Store named scenarios and immutable versions, comparison request/state, and one result per strategy. Use JSONB for bounded scenario and trace data. Keep large batch outputs on the laptop. Use a pooled TLS connection for runtime and a direct Neon connection for Alembic. Separate runtime and migration roles. [Neon connection guidance](https://neon.com/docs/connect/connection-pooling)
 - Serve feature routes under `/api/v1/sim`. `GET /scenarios` lists saved scenarios. `POST /scenarios` creates a scenario or new version. `POST /comparisons` executes a bounded comparison from a version, seed and strategies. `GET /comparisons/{id}` returns status and summary. `GET /comparisons/{id}/exports/{format}` exports approved JSON or CSV formats.
 - Issue a client idempotency key per comparison. Repeating an identical request retrieves the stored run. Conflicting requests under the same key receive a conflict. Persist run state before work and outcomes on completion. One bounded hosted run can execute at a time. Mark interrupted or expired records as failed and allow an explicit new run.
-- The CLI uses the same domain engine and schemas. Batch experiments run locally. The Vercel proxy forwards only simulator operations and makes a server-to-server request to Render. Its backend credential stays server-side. Render enforces that credential on every data and run route.
+- The CLI uses the same domain engine and schemas. Batch experiments run locally. The Next.js service forwards allowed simulator operations to the internal FastAPI service through a Vercel runtime binding. FastAPI enforces a server-only credential on data and run routes.
 
 ## 7. Environments, accounts and keys
 
 ### What to arrange
 
-Use **one Neon Free project**, **one Render Free web service** and **one Vercel Hobby project** when a remote demo is needed. Use the Vercel-provided URL. Enable **All Deployments + Vercel Authentication** and verify anonymous rejection on all deployed URLs before sharing access. Test Render direct access separately. Keep the local demo as the fallback for quota limits, reviewer access problems and provider downtime. [Neon plans](https://neon.com/docs/introduction/plans) · [Render Free plan](https://render.com/docs/free) · [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Vercel protection](https://vercel.com/docs/deployment-protection)
+Use **one Neon Free project** and **one Vercel Hobby project** with Next.js and FastAPI Services. Enable **All Deployments + Vercel Authentication** on the Vercel project. Verify anonymous rejection on all deployed URLs before sharing. Keep the local demo available for quota limits, reviewer access problems and outages. [Neon plans](https://neon.com/docs/introduction/plans) · [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Deployment](DEPLOYMENT.md).
 
 | Setting | Where it lives and when it is needed |
 | --- | --- |
-| `DATABASE_URL` | Render only. Pooled Neon PostgreSQL connection for the hosted app. |
+| `DATABASE_URL` | Vercel project secret read by FastAPI. Pooled Neon runtime connection. |
 | `MIGRATION_DATABASE_URL` | Local release shell or dedicated migration environment. Direct connection with the migration role. |
-| `RENDER_API_URL` | Vercel server environment. Render origin targeted by the proxy. |
-| `SIM_INTERNAL_TOKEN` | Same generated random secret on Vercel server and Render. Proxy authentication. |
-| `XAI_API_KEY`, `XAI_MODEL` | Render or local backend. Optional. Enable only for approved Grok mode. Model ID is configuration, not a secret. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Render or local backend. Optional. Unbilled project and eligible model for free Gemini mode. |
-| `LLM_MODE`, `ALLOW_GROK` | Backend mode and Grok feature switch. Default `fixture` and `false`. |
+| `SIM_API_INTERNAL_URL` | Runtime binding Vercel injects into the Next.js service for calls to FastAPI. |
+| `SIM_INTERNAL_TOKEN` | Generated server-only secret shared by both services in the Vercel project. |
+| `XAI_API_KEY`, `XAI_MODEL` | Optional local CLI configuration for approved Grok runs. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional local CLI configuration for approved Gemini runs. |
+| `LLM_MODE`, `ALLOW_GROK` | Optional local CLI controls. Hosted runs use fixtures. |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Optional local backend configuration for the local agent mode. |
 
 Obtain Grok and Gemini API keys only if using those modes. The basic hosted demo requires database credentials and one generated internal token. Use dashboard sign-ins and a repo connection to set up hosting. Keep application credentials in server-side environment settings. Avoid putting secrets in `NEXT_PUBLIC_*`, reports, Git or browser code. [Grok API setup](https://docs.grok.com/developers/quickstart) · [Gemini key setup](https://aistudio.google.com/docs/api-key)
 
-**Free-tier operating rule:** keep paid add-ons and automatic top-ups off. For strict zero spend, leave Render without a payment method where the account permits it. Render Free sleeps after 15 idle minutes and can take about a minute to wake. Treat its filesystem as temporary. Offer a warm-up state and run heavy benchmarks locally. Recheck allowances before hosting. If a planned step requires billing, use the local path. [Render free limits](https://render.com/docs/free)
+**Free-tier operating rule.** Keep paid add-ons and automatic top-ups off. Run heavy benchmarks locally and verify the project's current quotas before sharing. Use the local path if a hosted step requires billing. [Vercel function limits](https://vercel.com/docs/functions/limitations).
 
 ## 8. Implementation phases and acceptance
 
@@ -197,7 +197,7 @@ Obtain Grok and Gemini API keys only if using those modes. The basic hosted demo
 | **3. Multi-agent** | Three LangGraph stages, fixture adapter, validated outputs, optional local and hosted adapters, trace and fallback. | Invalid JSON, fabricated IDs, stale evidence, quota and timeout tests pass. Fixture results are replayable and a configured live run records its effective model. |
 | **4. Product UI** | Scenarios, Run and Results views, timeline replay, saved comparisons and export. | One full browser flow works on desktop and mobile. Keyboard, loading, failure, fallback and download states are checked. |
 | **5. Research package** | Run the paired matrix, export manifests and CSVs, plot outcomes, discuss limitations and prepare the demo. | An independent rerun reproduces a chosen fixture comparison. Live and fixture outcomes are identified. |
-| **6. Optional private hosting** | Connect Neon, Render and Vercel with protected access, free-tier controls and an offline demo backup. | Anonymous frontend and direct API access are rejected. Cold start, saved-run recovery and disabled-provider behavior are smoke-tested. |
+| **6. Optional private hosting** | Configure Neon Free and one Vercel Hobby project with a protected Next.js workbench, internal FastAPI service and an offline demo backup. | Anonymous project access is rejected. Approved users can run OR-Tools, reopen saved runs and verify fixture-only behavior. |
 
 ### Release checklist
 
@@ -208,4 +208,4 @@ Obtain Grok and Gemini API keys only if using those modes. The basic hosted demo
 
 ### References
 
-[Existing repository roadmap](ROADMAP.md) · [Existing agent design](AI_AGENT_DESIGN.md) · [Existing evaluation protocol](../TESTING_STRATEGY.md) · [NetworkX documentation](https://networkx.org/documentation/stable/) · [OR-Tools installation](https://developers.google.com/optimization/install)
+[Existing repository roadmap](ROADMAP.md) · [Existing agent design](AI_AGENT_DESIGN.md) · [Existing evaluation protocol](TESTING_STRATEGY.md) · [NetworkX documentation](https://networkx.org/documentation/stable/) · [OR-Tools installation](https://developers.google.com/optimization/install)

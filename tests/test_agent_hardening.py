@@ -6,7 +6,7 @@ from threading import Lock
 
 import httpx
 import pytest
-from test_agents import audit, echoed, report
+from test_agents import audit, echoed, report, selected_ids
 from test_simulation_engine import scenario
 
 from disasterops.simulator.agent_providers import (
@@ -251,7 +251,7 @@ def test_intelligence_response_cannot_be_reused_for_coordinator(monkeypatch):
 
     def repeat(endpoint, payload, schema):
         if not replies:
-            replies.append(echoed(payload))
+            replies.append(selected_ids(payload))
         return replies[0]
 
     monkeypatch.setattr(Endpoint, "generate", repeat)
@@ -370,13 +370,15 @@ def test_streaming_keeps_the_whole_request_deadline(monkeypatch):
             yield b"{"
             await asyncio.sleep(1)
 
-    monkeypatch.setattr(
-        "disasterops.simulator.agent_providers.REQUEST_TIMEOUT_SECONDS", 0.03
-    )
     mock_transport(
         monkeypatch, lambda request: httpx.Response(200, stream=DelayedBody())
     )
-    endpoint = Endpoint("ollama", "local-configured", "http://127.0.0.1:11434/api/chat")
+    endpoint = Endpoint(
+        "ollama",
+        "local-configured",
+        "http://127.0.0.1:11434/api/chat",
+        timeout_seconds=0.03,
+    )
     with pytest.raises(ProviderFailure, match="^timeout$"):
         endpoint.generate({"stage": "incident_intelligence"}, {})
 

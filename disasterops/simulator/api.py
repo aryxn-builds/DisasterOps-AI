@@ -1,7 +1,7 @@
 import asyncio
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
@@ -25,7 +25,7 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 RUN_FIELDS = frozenset(BrowserRunRequest.model_fields)
 
 
-async def _json_body(request: Request, limit: int, limit_message: str) -> bytearray:
+async def read_json_body(request: Request, limit: int, limit_message: str) -> bytearray:
     content_type = (
         request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     )
@@ -74,50 +74,7 @@ def create_app() -> FastAPI:
             },
         )
 
-    @app.get(PREFIX + "/scenarios")
-    def list_scenarios() -> list[ScenarioSummary]:
-        return [
-            ScenarioSummary.from_scenario(load_scenario(path))
-            for path in BUNDLED_SCENARIOS.values()
-        ]
-
-    @app.get(PREFIX + "/scenarios/{scenario_id}")
-    def get_scenario(scenario_id: str) -> Scenario:
-        path = BUNDLED_SCENARIOS.get(scenario_id)
-        if path is None:
-            raise HTTPException(404, "Unknown bundled scenario")
-        return load_scenario(path)
-
-    @app.get(PREFIX + "/scenarios/flood-v1/observations")
-    def get_flood_observations() -> dict:
-        from .agents import FLOOD_OBSERVATIONS, load_observations
-
-        scenario = load_scenario(BUNDLED_SCENARIOS["flood-v1"])
-        return load_observations(scenario, FLOOD_OBSERVATIONS).model_dump(mode="json")
-
-    @app.get(PREFIX + "/schema")
-    def get_schema() -> dict:
-        return Scenario.model_json_schema()
-
-    @app.post(
-        PREFIX + "/scenarios/validate",
-        description="Validate an application/json scenario without storing it. See GET /api/v1/sim/schema.",
-        openapi_extra={
-            "requestBody": {
-                "required": True,
-                "content": {"application/json": {"schema": {"type": "object"}}},
-            }
-        },
-    )
-    async def validate_scenario(request: Request) -> ScenarioSummary:
-        raw = await _json_body(
-            request, MAX_SCENARIO_BYTES, "Scenario exceeds the 256 KiB limit"
-        )
-        try:
-            scenario = await run_in_threadpool(parse_scenario, raw)
-        except ValidationError as error:
-            raise HTTPException(422, validation_issues(error)) from None
-        return ScenarioSummary.from_scenario(scenario)
+    app.include_router(catalogue_router())
 
     @app.post(
         PREFIX + "/runs",
@@ -135,7 +92,7 @@ def create_app() -> FastAPI:
             raise HTTPException(
                 403, "Browser runs are available from the local workbench only"
             )
-        raw = await _json_body(
+        raw = await read_json_body(
             request, MAX_RUN_BYTES, "Run request exceeds the 321 KiB limit"
         )
         if run_lock.locked():
@@ -158,3 +115,54 @@ def create_app() -> FastAPI:
                 raise HTTPException(504, str(error)) from None
 
     return app
+
+
+def catalogue_router() -> APIRouter:
+    router = APIRouter(prefix=PREFIX)
+
+    @router.get("/scenarios")
+    def list_scenarios() -> list[ScenarioSummary]:
+        return [
+            ScenarioSummary.from_scenario(load_scenario(path))
+            for path in BUNDLED_SCENARIOS.values()
+        ]
+
+    @router.get("/scenarios/{scenario_id}")
+    def get_scenario(scenario_id: str) -> Scenario:
+        path = BUNDLED_SCENARIOS.get(scenario_id)
+        if path is None:
+            raise HTTPException(404, "Unknown bundled scenario")
+        return load_scenario(path)
+
+    @router.get("/scenarios/flood-v1/observations")
+    def get_flood_observations() -> dict:
+        from .agents import FLOOD_OBSERVATIONS, load_observations
+
+        scenario = load_scenario(BUNDLED_SCENARIOS["flood-v1"])
+        return load_observations(scenario, FLOOD_OBSERVATIONS).model_dump(mode="json")
+
+    @router.get("/schema")
+    def get_schema() -> dict:
+        return Scenario.model_json_schema()
+
+    @router.post(
+        "/scenarios/validate",
+        description="Validate an application/json scenario without storing it. See GET /api/v1/sim/schema.",
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {"application/json": {"schema": {"type": "object"}}},
+            }
+        },
+    )
+    async def validate_scenario(request: Request) -> ScenarioSummary:
+        raw = await read_json_body(
+            request, MAX_SCENARIO_BYTES, "Scenario exceeds the 256 KiB limit"
+        )
+        try:
+            scenario = await run_in_threadpool(parse_scenario, raw)
+        except ValidationError as error:
+            raise HTTPException(422, validation_issues(error)) from None
+        return ScenarioSummary.from_scenario(scenario)
+
+    return router

@@ -35,6 +35,12 @@
 
 The workbench uses a white canvas, near-black text, blue actions and a small teal status accent. Desktop views use a sidebar and main panel. Mobile views stack the panels and contain wide results tables within named scroll areas. See [startup instructions](../README.md) and [Phase 4 architecture](PHASE_4_ARCHITECTURE.md).
 
-- **Clone and edit** carries forward scenario observations. **Validate and save version** includes the open edit to an existing timed event. Use **Add timed event** to queue a new event.
+- **Clone and edit** carries forward scenario observations. **Validate and save version** includes a pending new or edited timed event. Use **Add timed event** to queue it while continuing to edit the variant.
 - Under **Advanced**, use saved scenario observations or select a replacement file. If a variant changes the incident window, the evidence validator checks that the original observation times still fit. Both scenario and observation imports require valid UTF-8.
 - In **Results**, choose a saved history entry and the desired strategy, then select **Replay run**. The workbench loads the stored timeline. At an interruption the incident panel shows the reason and clears the previous route highlight until a later assignment.
+
+## Phase 6 private demo
+
+1. Open the approved Vercel project URL and sign in to an authorized Vercel account.
+2. Save a scenario version and start a comparison using the existing workbench. The hosted view stores versions and comparisons in the shared project library. The model runs in fixture mode and a busy or warming backend may require a retry.
+3. Open **Results** in a fresh authorized browser session to retrieve the saved comparison, replay it and export it. Use **Retry loading** if a saved result is temporarily unavailable. Start a new run when the saved comparison reports an interrupted execution. Use local mode for larger experiments and quota outages. [Deployment](DEPLOYMENT.md).

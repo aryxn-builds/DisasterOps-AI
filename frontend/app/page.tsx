@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   download,
+  hosted,
+  loadHostedComparison,
   readLocal,
   readUtf8Json,
   request,
@@ -84,6 +86,8 @@ export default function Workbench() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [key, setKey] = useState(floodKey);
   const [selectedRun, setSelectedRun] = useState("");
+  const [comparisonLoadError, setComparisonLoadError] = useState<{ key: string; message: string }>();
+  const [comparisonReload, reloadComparison] = useState(0);
   const [replayPick, setReplayPick] = useState<{
     key: string;
     strategy?: Strategy;
@@ -99,6 +103,9 @@ export default function Workbench() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [incompatibleEvidence, setIncompatibleEvidence] = useState<
+    Observations["observations"]
+  >([]);
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState("");
@@ -137,7 +144,9 @@ export default function Workbench() {
       .catch(() => {
         if (active) {
           setCatalogueError(
-            "Could not load bundled scenarios from the local server.",
+            hosted
+              ? "Could not load bundled scenarios from the hosted simulator."
+              : "Could not load bundled scenarios from the local server.",
           );
           setLoading(false);
         }
@@ -148,19 +157,21 @@ export default function Workbench() {
   }, [loadCount]);
   useEffect(() => {
     let active = true;
-    Promise.all([readLocal("versions"), readLocal("history")])
-      .then(([saved, runs]) => {
-        if (active) {
-          setVersions(saved);
-          setHistory(runs);
-        }
-      })
-      .catch(() => {
-        if (active)
-          setStorageNotice(
-            "Browser storage is unavailable. This session can still run and export simulations.",
-          );
-      })
+    const unavailable = () => {
+      if (active) setStorageNotice(hosted
+        ? "Some saved scenarios or results could not load. Refresh to try again."
+        : "Browser storage is unavailable. This session can still run and export simulations.");
+    };
+    void readLocal("versions").then((saved) => {
+      if (active) setVersions((current) => [
+        ...current, ...saved.filter((entry) => !current.some((item) => item.key === entry.key)),
+      ]);
+    }, unavailable);
+    void readLocal("history").then((runs) => {
+      if (active) setHistory((current) => [
+        ...current, ...runs.filter((entry) => !current.some((item) => item.key === entry.key)),
+      ]);
+    }, unavailable)
       .finally(() => {
         if (active) setHistoryLoading(false);
       });
@@ -196,6 +207,25 @@ export default function Workbench() {
   };
   const selected =
     history.find((item) => item.key === selectedRun) ?? history[0];
+  const pendingKey = selected?.status === "stored" || selected?.status === "running" ? selected.key : undefined;
+  useEffect(() => {
+    if (!hosted || view !== "results" || !pendingKey) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      try {
+        const record = await loadHostedComparison(pendingKey);
+        if (cancelled) return;
+        setComparisonLoadError(undefined);
+        if (record.status === "running") timer = setTimeout(load, 2500);
+        else setHistory((entries) => entries.map((entry) => entry.key === pendingKey ? record : entry));
+      } catch (problem) {
+        if (!cancelled) setComparisonLoadError({ key: pendingKey, message: errorDetail(problem) });
+      }
+    };
+    void load();
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [pendingKey, view, comparisonReload]);
   const replayEntry = history.find((item) => item.key === replayPick?.key);
   const replayRun =
     replayEntry?.status === "completed" ? replayEntry : undefined;
@@ -218,7 +248,7 @@ export default function Workbench() {
     source: Version["source"],
     observations: Observations | null,
   ) => {
-    const version = {
+    let version: Version = {
       key: crypto.randomUUID(),
       scenario,
       source,
@@ -226,13 +256,14 @@ export default function Workbench() {
       created: new Date().toISOString(),
     };
     try {
-      await saveLocal("versions", version);
-    } catch {
+      version = await saveLocal("versions", version);
+    } catch (problem) {
+      if (hosted) throw problem;
       setStorageNotice(
         "This version is available for the current session. Export its JSON to keep a copy.",
       );
     }
-    setVersions((current) => [version, ...current]);
+    setVersions((current) => [version, ...current.filter((item) => item.key !== version.key)]);
     setKey(version.key);
     setReplayPick(undefined);
   };
@@ -241,6 +272,7 @@ export default function Workbench() {
     raw: string,
     source: Version["source"],
     parent?: ScenarioChoice,
+    dropIncompatibleEvidence = false,
   ) => {
     setBusy(true);
     setNotice("");
@@ -249,12 +281,23 @@ export default function Workbench() {
     try {
       await request("/scenarios/validate", raw);
       const scenario = JSON.parse(raw) as Scenario;
-      await retainVersion(
-        scenario,
-        source,
-        parent ? await observationsFor(parent, scenario.id) : null,
-      );
+      const evidence = parent ? await observationsFor(parent, scenario.id) : null;
+      if (evidence) {
+        const arrivals = new Map(scenario.incidents.map((item) => [item.id, item.arrival_minute]));
+        const incompatible = evidence.observations.filter((item) => {
+          const arrival = arrivals.get(item.incident_id);
+          return arrival === undefined || item.minute < arrival || item.minute > scenario.horizon_minutes;
+        });
+        if (incompatible.length && !dropIncompatibleEvidence) {
+          setIncompatibleEvidence(incompatible);
+          return;
+        }
+        const removed = new Set(incompatible.map((item) => item.id));
+        evidence.observations = evidence.observations.filter((item) => !removed.has(item.id));
+      }
+      await retainVersion(scenario, source, evidence);
       setDraft(undefined);
+      setIncompatibleEvidence([]);
       setNotice(
         source === "import"
           ? "Scenario imported and validated."
@@ -296,7 +339,7 @@ export default function Workbench() {
         useScenarioObservations && current.key !== floodKey
           ? await observationsFor(current, snapshot.id)
           : null;
-      const bundle = await request<RunBundle>(
+      const bundle = await request<RunBundle | { comparison_id: string }>(
         "/runs",
         JSON.stringify({
           scenario: snapshot,
@@ -307,8 +350,11 @@ export default function Workbench() {
           use_fixture_observations:
             useScenarioObservations && current.key === floodKey,
         }),
+        hosted ? identity.key : undefined,
       );
-      entry = { ...identity, status: "completed", bundle };
+      entry = "runs" in bundle
+        ? { ...identity, key: bundle.comparison_id ?? identity.key, status: "completed", bundle }
+        : { ...identity, key: bundle.comparison_id, status: "running" };
     } catch (problem) {
       const problems = problem instanceof ApiError ? problem.issues : [];
       setRunError(errorDetail(problem));
@@ -329,7 +375,7 @@ export default function Workbench() {
       );
     }
     if (entry.status === "completed") setReplayPick({ key: entry.key });
-    setHistory((entries) => [entry, ...entries]);
+    setHistory((entries) => [entry, ...entries.filter((item) => item.key !== entry.key)]);
     setSelectedRun(entry.key);
     setRunning(false);
   };
@@ -367,9 +413,9 @@ export default function Workbench() {
               </a>
             ))}
           </nav>
-          <span className="localLabel">
+          <span className="modeLabel">
             <i aria-hidden="true" />
-            Local simulator
+            {hosted ? "Hosted simulator" : "Local simulator"}
           </span>
         </div>
       </header>
@@ -546,6 +592,7 @@ export default function Workbench() {
                         onClick={() => {
                           setError("");
                           setIssues([]);
+                          setIncompatibleEvidence([]);
                           setNotice("");
                           setDraft({
                             parent: current,
@@ -572,20 +619,26 @@ export default function Workbench() {
                   {draft ? (
                     <ScenarioEditor
                       draft={draft.scenario}
-                      change={(scenario) => setDraft({ ...draft, scenario })}
+                      change={(scenario) => {
+                        setDraft({ ...draft, scenario });
+                        setIncompatibleEvidence([]);
+                      }}
                       issues={issues}
+                      incompatibleEvidence={incompatibleEvidence}
                       busy={busy}
-                      save={(scenario) =>
+                      save={(scenario, dropIncompatibleEvidence) =>
                         validateAndSave(
                           JSON.stringify(scenario),
                           "variant",
                           draft.parent,
+                          dropIncompatibleEvidence,
                         )
                       }
                       cancel={() => {
                         setDraft(undefined);
                         setError("");
                         setIssues([]);
+                        setIncompatibleEvidence([]);
                         window.requestAnimationFrame(() =>
                           cloneButton.current?.focus(),
                         );
@@ -677,12 +730,17 @@ export default function Workbench() {
         {view === "results" &&
           (historyLoading ? (
             <p className="notice" role="status">
-              Loading local run history…
+              Loading run history…
             </p>
           ) : (
             <ResultsView
               history={history}
               selected={selected}
+              loadError={comparisonLoadError && comparisonLoadError.key === pendingKey ? comparisonLoadError.message : undefined}
+              retryLoad={() => {
+                setComparisonLoadError(undefined);
+                reloadComparison((attempt) => attempt + 1);
+              }}
               choose={setSelectedRun}
               replay={(key, strategy) => {
                 setReplayPick({ key, strategy });

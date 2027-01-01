@@ -53,6 +53,38 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Include the agent-assisted strategy",
     )
+    benchmark = commands.add_parser(
+        "benchmark", help="Run the paired Flood research cohort"
+    )
+    benchmark.add_argument(
+        "--output-dir",
+        type=Path,
+        required=True,
+        help="New directory for the experiment",
+    )
+    benchmark.add_argument(
+        "--variant", action="append", help="Published variant, repeatable"
+    )
+    benchmark.add_argument(
+        "--seed", type=int, action="append", help="Published seed 42 to 51, repeatable"
+    )
+    benchmark.add_argument(
+        "--timing", action="store_true", help="Record separate wall-clock timings"
+    )
+    benchmark.add_argument(
+        "--include-ollama",
+        action="store_true",
+        help="Include an opt-in loopback Ollama arm",
+    )
+    replay = commands.add_parser(
+        "replay-agent", help="Re-execute saved agent decisions offline"
+    )
+    replay.add_argument(
+        "archive", type=Path, help="One archived agent-assisted run directory"
+    )
+    replay.add_argument(
+        "--output-dir", type=Path, required=True, help="New directory for the replay"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -63,6 +95,48 @@ def main(argv: list[str] | None = None) -> int:
             ]
         elif args.command == "schema":
             output = Scenario.model_json_schema()
+        elif args.command == "benchmark":
+            from .research import SEEDS, VARIANTS, run_benchmark
+
+            try:
+                summary = run_benchmark(
+                    args.output_dir,
+                    variants=tuple(args.variant or VARIANTS),
+                    seeds=tuple(args.seed or SEEDS),
+                    timing=args.timing,
+                    include_ollama=args.include_ollama,
+                )
+            except FileExistsError:
+                print(
+                    "The experiment directory already exists. Choose a new --output-dir.",
+                    file=sys.stderr,
+                )
+                return 1
+            except OSError:
+                print(
+                    "Could not read benchmark inputs or write benchmark exports.",
+                    file=sys.stderr,
+                )
+                return 1
+            output = {"output_dir": str(args.output_dir), "summary": summary}
+        elif args.command == "replay-agent":
+            from .research_replay import replay_agent_run
+
+            try:
+                summary = replay_agent_run(args.archive, args.output_dir)
+            except FileExistsError:
+                print(
+                    "The replay directory already exists. Choose a new --output-dir.",
+                    file=sys.stderr,
+                )
+                return 1
+            except OSError:
+                print(
+                    "Could not read the agent archive or write replay exports.",
+                    file=sys.stderr,
+                )
+                return 1
+            output = {"output_dir": str(args.output_dir), "summary": summary}
         else:
             scenario = load_scenario(args.file)
             if args.command == "validate":

@@ -30,11 +30,12 @@ The CLI can run an [advisory graph](AI_ARCHITECTURE.md) between route eligibilit
 
 FastAPI serves a static Next.js export and a loopback-only simulation endpoint. The workbench handles scenario versions, replay, side-by-side results and downloads. It stores selected scenario versions and run history in the browser. See [Phase 4 architecture](PHASE_4_ARCHITECTURE.md).
 
-## Future components
+## Implemented Phase 5
 
-| Component | Responsibility |
-| --- | --- |
-| Storage | IndexedDB for local browser history and JSON/CSV for portable experiments. Optional Neon for hosted versions and results. |
-| Hosted trust boundary | Vercel Auth, server-side proxy, authenticated Render API and TLS to Neon. Official deployment remains elective. |
+The [local benchmark runner](PHASE_5_ARCHITECTURE.md) uses the simulator engine and its existing run exports. It archives a frozen Flood cohort, rebuilds assignment state from the event trace for an independent audit, calculates paired metrics and writes an HTML report. Batch artifacts stay on the workstation. Default arms use offline rules and fixtures. The same bounded loopback provider adapter handles explicit Ollama experiments.
+
+## Phase 6 private hosting
+
+One Vercel Hobby project builds `frontend` and `app` as separate services. All browser requests route through Next.js under project-level Vercel Authentication. The same-origin Next.js server route forwards allowed simulator operations over a runtime binding to the internal FastAPI function. FastAPI verifies the internal token before serving data or running fixture strategies. Neon stores versions and comparisons over pooled verified TLS. The migration owner uses a separate direct connection. Hosted reads retry transient failures within a fixed budget. Local builds serve the static workbench with IndexedDB. [Deployment](DEPLOYMENT.md).
 
 The core optimizer and validation services must run without the agent graph. Keep benchmark batches local and separate from interactive work. See [Data schema](DATA_SCHEMA.md), [AI architecture](AI_ARCHITECTURE.md) and [System design](SYSTEM_DESIGN.md).

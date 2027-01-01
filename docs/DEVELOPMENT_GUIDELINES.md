@@ -1,6 +1,6 @@
 # Development guidelines
 
-Use [AGENTS.md](AGENTS.md) for agent workflow and [Guardrails](docs/GUARDRAILS.md) for project policy.
+Use [AGENTS.md](../AGENTS.md) for agent workflow and [Guardrails](GUARDRAILS.md) for project policy.
 
 - Python uses snake_case modules and functions, PascalCase schema/model classes, typed inputs and explicit transactions. Keep routers focused on HTTP and reuse domain services. Ruff can check or format affected Python when installed.
 - The Phase 0 workbench is a static local page. Next.js and TypeScript are planned in the UI phase. Keep browser output safe and use typed boundaries.

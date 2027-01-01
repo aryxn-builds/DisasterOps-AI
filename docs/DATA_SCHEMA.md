@@ -55,15 +55,26 @@ The `agent-assisted` run adds normalized `observations.json` and an `agent` mani
 
 IndexedDB stores two collections by browser origin. `versions` contains the validated Scenario v1 value, local version key, timestamp, import or variant source, and an optional observation sidecar. Cloning copies evidence records and updates the sidecar's `scenario_id` to the new version. Recognizable legacy Flood variants recover the bundled evidence when their incident identities match. `history` contains local key, timestamp, scenario title and seed plus either a completed run bundle with its frozen inputs or a failed run reason. Use a completed entry to replay its stored timeline or export the files for use outside this browser origin.
 
-## Planned Neon PostgreSQL schema
+Before saving a variant, the editor checks inherited observation minutes against edited incident arrivals and the horizon. If a conflict exists, the user can revise the draft or save a new variant after explicitly removing the listed records. The parent sidecar is preserved.
 
-Use an isolated `simulator` schema on Neon. The Phase 0 simulator writes no database rows and has no Alembic revision. The legacy `0001_phase0` migration is for the historical SOS prototype.
+## Phase 5 research exports
 
-| Planned table | Keys and relevant columns |
+The `benchmark` command writes version 1 `experiment.json` as a completion marker. It records the cohort, selected variants and seeds, arms, canonical input hashes by case, package and solver versions, prompt and schema provenance, effective stage model counts and a reproduction command. Individual run directories reuse the scenario, result and manifest contracts above.
+
+`metrics.csv` has one row per `(variant, seed, arm)`. It includes scenario and observation hashes, outcome counts and shares, served-only response statistics, available and assigned team minutes, applied-assignment audit findings, solver outcomes and agent evidence and fallback counts. CSV cells containing keyed counts use JSON objects. Undefined ratios and response statistics have empty cells.
+
+`paired-differences.csv` keys comparisons by `(variant, seed, arm, reference)`. Its deltas are arm minus reference. `failure-cases.csv` and `priority-changes.csv` retain event minutes and incident IDs where applicable. The optional `timing.csv` records elapsed seconds and the measured component. [Phase 5 architecture](PHASE_5_ARCHITECTURE.md) defines the metrics and their scope.
+
+## Hosted Neon PostgreSQL schema
+
+Phase 6 adds the isolated `simulator` schema through `alembic-hosted.ini`. The local workbench and CLI run without PostgreSQL. The legacy `0001_phase0` migration applies to the historical SOS prototype.
+
+| Table | Keys and relevant columns |
 | --- | --- |
-| `simulator.scenarios` | PK `id UUID`, unique `slug TEXT`, `title TEXT`, `created_at TIMESTAMPTZ`. |
-| `simulator.scenario_versions` | PK `id UUID`, FK `scenario_id`, `revision INT`, `schema_version INT`, `scenario_hash TEXT`, bounded `payload JSONB`, `created_at`; unique `(scenario_id, revision)`. |
-| `simulator.comparisons` | PK `id UUID`, FK `scenario_version_id`, unique `idempotency_key`, `request_hash`, `seed`, `status`, `started_at`, `finished_at`, `failure_code`. |
-| `simulator.strategy_runs` | PK `id UUID`, FK `comparison_id`, `strategy`, `status`, bounded `result JSONB`, `metrics JSONB`, `manifest JSONB`; unique `(comparison_id, strategy)`. |
+| `simulator.scenarios` | PK `id UUID`, unique `slug`, `created TIMESTAMPTZ`. |
+| `simulator.scenario_versions` | PK `id UUID`, FK `scenario_id`, `revision`, `schema_version`, `content_hash`, `payload JSONB`, `payload_bytes`, `source`, `listed`, `created`. Revision and content hash are each unique within a scenario. |
+| `simulator.comparisons` | PK `id UUID`, FK `version_id`, unique `idempotency_key UUID`, `request_hash`, `seed`, `strategies JSONB`, `status`, `started`, `finished`, `failure_code`. |
+| `simulator.strategy_runs` | Composite PK `(comparison_id, strategy)` and `result JSONB` containing the existing summary, outcomes, timeline, manifest and CSV. |
+| `simulator.comparison_gate` | Singleton row locked during comparison claim and finalization transactions. |
 
-Before migration, freeze state transitions and data bounds, implement foreign keys and status checks, and verify concurrent idempotency and retention. Keep large experiment artifacts in local exports. Use pooled TLS at runtime and a separate direct migration credential. See [Architecture](ARCHITECTURE.md) and [Deployment](DEPLOYMENT.md).
+The runtime bounds storage to 128 total versions, 64 comparisons, a 2 MiB listed-version library and 2 MiB per result bundle. Claim and finalization use short transactions with an expiry lease. Saving a new version preserves existing snapshots and comparisons. Keep large experiment artifacts in local exports. Use pooled verified TLS at runtime and a separate direct migration credential. [Deployment](DEPLOYMENT.md).
