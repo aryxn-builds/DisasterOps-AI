@@ -42,9 +42,9 @@ Open `report.html` in the new output directory to compare four Flood variants on
 
 Use `replay-agent <archived-run-directory> --output-dir <new-directory>` to reproduce saved agent allocation decisions without calling a model. For an optional local Ollama arm, configure the installed model and run `benchmark --include-ollama`. [Provider settings](docs/AI_ARCHITECTURE.md#provider-modes-and-fallback).
 
-## Optional private hosting
+## Hosted accounts
 
-The private hosted profile uses one Vercel Hobby project. The Next.js workbench calls the internal FastAPI service through a runtime binding. Neon Free persists versions and comparisons. See the [deployment guide](docs/DEPLOYMENT.md) for access controls, environment variables and release checks.
+The hosted app provides an introduction, verified email accounts and a private workspace for each user. Open **Quick start guide** inside the workbench. Start with Flood v1, compare strategies and use **Download comparison PDF** on a completed result. The three-page PDF summarizes stored metrics with charts and requires no model API. See the [deployment guide](docs/DEPLOYMENT.md) for Vercel, Neon Auth, Gmail SMTP and release checks.
 
 ## For developers
 

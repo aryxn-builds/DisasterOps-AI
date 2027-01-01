@@ -1,5 +1,11 @@
 # Simulator benchmark report
 
+## Phase 7 account and report verification
+
+The complete pytest suite passed **121 tests** on Windows with disposable loopback PostgreSQL and both Chromium build modes. The hosted browser exercised sign-up, unverified-access denial, password recovery, sign-in, scenario save, strategy comparison, Results reload, PDF/CSV/JSON access, second-account isolation and sign-out against a loopback Neon Auth stub and the actual FastAPI simulator. The PostgreSQL rehearsal preserved the synthetic shared records across all four archive tables and denied archive access to the runtime role.
+
+The Flood v1 sample report used seed 42 and all three fixture-workflow strategies. Each served 29 of 37 eligible demand units. P90 first response was 63 simulated minutes for nearest-reachable and 28 for OR-Tools and agent-assisted. The report rendered as three A4 pages without a model API request. Both Next.js builds, TypeScript, Ruff and dependency checks passed. Real Gmail delivery and managed Neon Auth are pending protected-preview checks.
+
 ## Phase 5 and 6 release recheck
 
 The pre-merge suite passed **118 tests** with disposable PostgreSQL, including both Chromium build modes, concurrent comparison claims, expired run recovery, transient read failures and saved comparison retry. Both Next.js profiles built and TypeScript, Ruff, compilation and dependency checks passed.
