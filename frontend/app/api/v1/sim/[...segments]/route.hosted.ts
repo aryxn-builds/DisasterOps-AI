@@ -1,4 +1,3 @@
-import { getVercelOidcToken } from "@vercel/oidc";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +15,9 @@ function error(status: number, detail: string) {
 
 function upstreamOrigin(): URL | null {
   try {
-    const url = new URL(process.env.SIM_API_URL ?? "");
+    const url = new URL(process.env.SIM_API_INTERNAL_URL ?? "");
     if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
-    if (url.protocol === "https:" && /^[a-z0-9-]+\.vercel\.app$/.test(url.hostname) && !url.port) return url;
-    // A local hosted-mode test can point to a disposable loopback API.
-    if (process.env.VERCEL !== "1" && url.protocol === "http:" && url.hostname === "127.0.0.1") return url;
+    if (url.protocol === "https:" || url.protocol === "http:") return url;
   } catch {
     return null;
   }
@@ -54,7 +51,8 @@ async function forward(request: Request, context: { params: Promise<{ segments: 
   const posting = request.method === "POST";
   if (!(posting ? postRoutes : getRoutes).test(path)) return error(404, "Unknown simulator route");
   if (posting) {
-    const scheme = process.env.VERCEL === "1" ? "https:" : new URL(request.url).protocol;
+    const onDeployment = process.env.VERCEL === "1" && process.env.VERCEL_ENV !== "development";
+    const scheme = onDeployment ? "https:" : new URL(request.url).protocol;
     const host = request.headers.get("host");
     if (!host || request.headers.get("origin") !== `${scheme}//${host}`) return error(403, "Use the same-origin simulator workbench");
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
@@ -68,9 +66,6 @@ async function forward(request: Request, context: { params: Promise<{ segments: 
   }
   const headers = new Headers({ Authorization: `Bearer ${token}` });
   try {
-    if (origin.protocol === "https:") {
-      headers.set("x-vercel-trusted-oidc-idp-token", await getVercelOidcToken());
-    }
     let payload: Uint8Array<ArrayBuffer> | undefined;
     if (posting) {
       const data = await body(request);

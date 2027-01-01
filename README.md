@@ -44,7 +44,7 @@ Use `replay-agent <archived-run-directory> --output-dir <new-directory>` to repr
 
 ## Optional private hosting
 
-The private hosted profile uses two Vercel Hobby projects for the Next.js workbench and the FastAPI simulator. Neon Free persists versions and comparisons. See the [deployment guide](docs/DEPLOYMENT.md) for the access controls, environment variables and release checks.
+The private hosted profile uses one Vercel Hobby project. The Next.js workbench calls the internal FastAPI service through a runtime binding. Neon Free persists versions and comparisons. See the [deployment guide](docs/DEPLOYMENT.md) for access controls, environment variables and release checks.
 
 ## For developers
 

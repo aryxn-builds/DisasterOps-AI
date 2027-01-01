@@ -13,7 +13,8 @@
 - Fixed the seven Phase 4 audit findings. Variants preserve evidence and timed edits. The workbench reopens saved replays, displays interruptions and parallel roads correctly, and validates uploaded file encoding without blocking runs that exclude agent assistance.
 - Added the Phase 5 offline paired benchmark for four frozen Flood variants and ten seeds. Exports include per-incident traces, paired metrics, failure cases, assignment audits and a standalone HTML report. Optional loopback Ollama experiments and wall-clock timings have separate evidence labels.
 - Addressed the pre-Phase 6 audit. The editor validates inherited evidence and saves pending timed changes, including team availability. The research audit checks contact and completion timestamps. Ollama uses a compact bounded reply, and saved agent decisions can be replayed offline.
-- Added the Phase 6 private Vercel hosting profile for Next.js and FastAPI. It uses Vercel Authentication, Trusted Sources, an internal API credential and Neon migrations with bounded comparison storage and recovery.
+- Added the Phase 6 private Vercel hosting profile for Next.js and FastAPI, including an internal API credential and Neon migrations with bounded comparison storage and recovery.
+- Configured one Vercel project with two services. Next.js serves browser requests and uses a runtime binding to reach internal FastAPI.
 - Consolidated project Markdown under `docs/`. The root README and agent instructions remain as entry points.
 - Reorganized the active handover around simulator requirements, workflow, technical architecture, AI design, schema, security, evidence and phase gates.
 

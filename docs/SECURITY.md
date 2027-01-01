@@ -16,7 +16,7 @@
 
 ## Hosted trust boundary
 
-Enable Vercel All Deployments Authentication on both projects before deployment. The frontend server route checks same-origin writes and forwards only allowed simulator requests. Trusted Sources verifies the frontend project's short-lived OIDC token. FastAPI verifies `SIM_INTERNAL_TOKEN` in constant time on data routes. Hosted results use private no-store caching. The pooled Neon connection requires certificate and hostname verification and channel binding. Run migrations with the separate owner and grant the runtime only table and column privileges listed in the release SQL. [Deployment and verification](DEPLOYMENT.md).
+Enable Vercel All Deployments Authentication on the project before sharing an alias. The frontend server route checks same-origin writes and forwards only allowed simulator requests through the internal service binding. Internal binding calls bypass Vercel Deployment Protection. FastAPI verifies `SIM_INTERNAL_TOKEN` in constant time on data routes. Hosted results use private no-store caching. The pooled Neon connection requires certificate and hostname verification and channel binding. Run migrations with the separate owner and grant the runtime only table and column privileges listed in the release SQL. [Deployment and verification](DEPLOYMENT.md).
 
 Send only synthetic, allowlisted fields to permitted providers. Keep hosted model use disabled by default. Require bounded timeouts and spend-safe settings before enabling a provider. Record effective model and fallback without secrets or raw private input.
 

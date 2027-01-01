@@ -36,6 +36,6 @@ The [local benchmark runner](PHASE_5_ARCHITECTURE.md) uses the simulator engine 
 
 ## Phase 6 private hosting
 
-The hosted Next.js and FastAPI builds use two Vercel Hobby projects with All Deployments protection. A same-origin frontend route forwards allowed simulator operations to the FastAPI Python Function. Vercel Trusted Sources authenticates the frontend workload using short-lived OIDC. FastAPI also verifies the internal token before serving data or running fixture strategies. Neon stores versions and comparisons over pooled verified TLS. The migration owner uses a separate direct connection. Local builds serve the static workbench with IndexedDB. [Deployment](DEPLOYMENT.md).
+One Vercel Hobby project builds `frontend` and `app` as separate services. All browser requests route through Next.js under project-level Vercel Authentication. The same-origin Next.js server route forwards allowed simulator operations over a runtime binding to the internal FastAPI function. FastAPI verifies the internal token before serving data or running fixture strategies. Neon stores versions and comparisons over pooled verified TLS. The migration owner uses a separate direct connection. Local builds serve the static workbench with IndexedDB. [Deployment](DEPLOYMENT.md).
 
 The core optimizer and validation services must run without the agent graph. Keep benchmark batches local and separate from interactive work. See [Data schema](DATA_SCHEMA.md), [AI architecture](AI_ARCHITECTURE.md) and [System design](SYSTEM_DESIGN.md).

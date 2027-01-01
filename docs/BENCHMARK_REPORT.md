@@ -1,6 +1,14 @@
 # Simulator benchmark report
 
-## Vercel-only hosting recheck
+## Vercel Services verification
+
+Both Next.js profiles built successfully and TypeScript passed. The full local suite passed **117 tests** with three dependency deprecation warnings, including Chromium and the service topology regression. Ruff, Python compilation and dependency consistency checks passed.
+
+A loopback smoke with separate Next.js and FastAPI processes supplied a synthetic `SIM_API_INTERNAL_URL` to the Next.js runtime. The workbench, scenario catalogue and schema returned `200`. Both frontend health paths tested returned `404`. Protected FastAPI access without the bearer token and a foreign-origin write returned `403`. Same-origin scenario validation returned `200`.
+
+Vercel CLI 69.12.0 detected both services under `vercel dev --local`. Windows denied a symlink during builder installation (`EPERM`), so CLI-injected bindings and project routing could not be exercised. [Deployment verification](DEPLOYMENT.md#release-verification).
+
+## Previous two-project Vercel hosting recheck
 
 The local and hosted Next.js builds and TypeScript check passed. The full simulator suite passed **116 tests** against disposable PostgreSQL. At 390 px, a fresh Chromium context reopened a hosted comparison and downloaded the same CSV bytes. OR-Tools CP-SAT served 29 of 37 demand units on the tested Flood variant and recorded optimal batches. Fixture assistance was used.
 

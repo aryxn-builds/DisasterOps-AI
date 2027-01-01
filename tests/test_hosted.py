@@ -1,10 +1,12 @@
 import csv
 import importlib
 import io
+import json
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from secrets import token_urlsafe
 from uuid import uuid4
 
@@ -23,6 +25,24 @@ from disasterops.simulator.agent_providers import Endpoint
 from disasterops.simulator.scenarios import BUNDLED_SCENARIOS, load_scenario
 
 PREFIX = "/api/v1/sim"
+
+
+def test_vercel_routes_only_to_frontend_with_a_private_api_binding():
+    config_file = Path(__file__).resolve().parents[1] / "vercel.json"
+    config = json.loads(config_file.read_text(encoding="utf-8"))
+    assert config["rewrites"] == [
+        {"source": "/(.*)", "destination": {"service": "frontend"}}
+    ]
+    assert config["services"]["frontend"]["bindings"] == [
+        {
+            "type": "service",
+            "service": "app",
+            "format": "url",
+            "env": "SIM_API_INTERNAL_URL",
+        }
+    ]
+    assert config["services"]["app"]["entrypoint"] == "app:app"
+    assert "functions" not in config
 
 
 @pytest.fixture

@@ -4,14 +4,14 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "build:hosted": "node build-hosted.mjs",
+    "build:hosted": "node hosted.mjs build",
+    "dev:hosted": "node hosted.mjs dev",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
     "node": ">=20.9"
   },
   "dependencies": {
-    "@vercel/oidc": "6.0.9",
     "chart.js": "4.6.4",
     "next": "16.5.3",
     "react": "19.3.1",

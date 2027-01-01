@@ -42,27 +42,16 @@ def main() -> int:
         required=True,
         help="Repeat for each alias and generated URL",
     )
-    parser.add_argument(
-        "--backend-url",
-        action="append",
-        required=True,
-        help="Repeat for each private API alias and generated URL",
-    )
     args = parser.parse_args()
     try:
-        frontends = [origin(value) for value in args.vercel_url]
-        backends = [origin(value) for value in args.backend_url]
+        origins = [origin(value) for value in args.vercel_url]
     except ValueError as error:
         parser.error(str(error))
     passed = True
     endpoints = [
         host + path
-        for host in frontends
-        for path in ("/", "/api/v1/sim/scenarios", "/api/v1/sim/comparisons")
-    ] + [
-        host + path
-        for host in backends
-        for path in ("/healthz", "/api/v1/sim/scenarios", "/api/v1/sim/comparisons")
+        for host in origins
+        for path in ("/", "/healthz", "/api/v1/sim/scenarios", "/api/v1/sim/comparisons")
     ]
     with httpx.Client(timeout=65, follow_redirects=False, trust_env=False) as client:
         for endpoint in endpoints:

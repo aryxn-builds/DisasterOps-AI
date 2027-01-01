@@ -164,20 +164,20 @@ On timeout, rate limit, upstream 5xx or invalid structured output, use one attem
 - Store named scenarios and immutable versions, comparison request/state, and one result per strategy. Use JSONB for bounded scenario and trace data. Keep large batch outputs on the laptop. Use a pooled TLS connection for runtime and a direct Neon connection for Alembic. Separate runtime and migration roles. [Neon connection guidance](https://neon.com/docs/connect/connection-pooling)
 - Serve feature routes under `/api/v1/sim`. `GET /scenarios` lists saved scenarios. `POST /scenarios` creates a scenario or new version. `POST /comparisons` executes a bounded comparison from a version, seed and strategies. `GET /comparisons/{id}` returns status and summary. `GET /comparisons/{id}/exports/{format}` exports approved JSON or CSV formats.
 - Issue a client idempotency key per comparison. Repeating an identical request retrieves the stored run. Conflicting requests under the same key receive a conflict. Persist run state before work and outcomes on completion. One bounded hosted run can execute at a time. Mark interrupted or expired records as failed and allow an explicit new run.
-- The CLI uses the same domain engine and schemas. Batch experiments run locally. The Next.js project forwards allowed simulator operations to the FastAPI Vercel project. Trusted Sources verifies the workload token. FastAPI enforces a separate server-only credential on data and run routes.
+- The CLI uses the same domain engine and schemas. Batch experiments run locally. The Next.js service forwards allowed simulator operations to the internal FastAPI service through a Vercel runtime binding. FastAPI enforces a server-only credential on data and run routes.
 
 ## 7. Environments, accounts and keys
 
 ### What to arrange
 
-Use **one Neon Free project** and **two Vercel Hobby projects**. Enable **All Deployments + Vercel Authentication** on both projects and authorize the frontend workload through Trusted Sources. Verify anonymous rejection on all deployed URLs before sharing. Keep the local demo available for quota limits, reviewer access problems and outages. [Neon plans](https://neon.com/docs/introduction/plans) · [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Deployment](DEPLOYMENT.md).
+Use **one Neon Free project** and **one Vercel Hobby project** with Next.js and FastAPI Services. Enable **All Deployments + Vercel Authentication** on the Vercel project. Verify anonymous rejection on all deployed URLs before sharing. Keep the local demo available for quota limits, reviewer access problems and outages. [Neon plans](https://neon.com/docs/introduction/plans) · [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Deployment](DEPLOYMENT.md).
 
 | Setting | Where it lives and when it is needed |
 | --- | --- |
-| `DATABASE_URL` | FastAPI Vercel project only. Pooled Neon runtime connection. |
+| `DATABASE_URL` | Vercel project secret read by FastAPI. Pooled Neon runtime connection. |
 | `MIGRATION_DATABASE_URL` | Local release shell or dedicated migration environment. Direct connection with the migration role. |
-| `SIM_API_URL` | Next.js Vercel project only. HTTPS origin of the FastAPI project. |
-| `SIM_INTERNAL_TOKEN` | Same generated random secret on both Vercel projects. |
+| `SIM_API_INTERNAL_URL` | Runtime binding Vercel injects into the Next.js service for calls to FastAPI. |
+| `SIM_INTERNAL_TOKEN` | Generated server-only secret shared by both services in the Vercel project. |
 | `XAI_API_KEY`, `XAI_MODEL` | Optional local CLI configuration for approved Grok runs. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional local CLI configuration for approved Gemini runs. |
 | `LLM_MODE`, `ALLOW_GROK` | Optional local CLI controls. Hosted runs use fixtures. |
@@ -197,7 +197,7 @@ Obtain Grok and Gemini API keys only if using those modes. The basic hosted demo
 | **3. Multi-agent** | Three LangGraph stages, fixture adapter, validated outputs, optional local and hosted adapters, trace and fallback. | Invalid JSON, fabricated IDs, stale evidence, quota and timeout tests pass. Fixture results are replayable and a configured live run records its effective model. |
 | **4. Product UI** | Scenarios, Run and Results views, timeline replay, saved comparisons and export. | One full browser flow works on desktop and mobile. Keyboard, loading, failure, fallback and download states are checked. |
 | **5. Research package** | Run the paired matrix, export manifests and CSVs, plot outcomes, discuss limitations and prepare the demo. | An independent rerun reproduces a chosen fixture comparison. Live and fixture outcomes are identified. |
-| **6. Optional private hosting** | Configure Neon Free and two Vercel Hobby projects with protected access and an offline demo backup. | Anonymous frontend and direct API access are rejected. OR-Tools, saved-run recovery and fixture-only behavior are smoke-tested. |
+| **6. Optional private hosting** | Configure Neon Free and one Vercel Hobby project with a protected Next.js workbench, internal FastAPI service and an offline demo backup. | Anonymous project access is rejected. Approved users can run OR-Tools, reopen saved runs and verify fixture-only behavior. |
 
 ### Release checklist
 
