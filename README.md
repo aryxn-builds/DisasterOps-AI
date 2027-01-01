@@ -111,6 +111,22 @@ python -m pytest -q
 npx tailwindcss@3.4.17 -c tailwind.config.js -i frontend.css -o styles.css --minify
 ```
 
+## Run both applications
+
+The SOS app stays at the repository root. From the root, install its dependencies and start it with `python server.py` as described above. The simulator has separate Python and Node dependencies under `simulator/`; build its static workbench and then start its API from that directory:
+
+```powershell
+Set-Location simulator
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+python server.py
+```
+
+Open `http://127.0.0.1:8000` for the simulator. Keep the SOS server and simulator server in separate terminals; run each command from its application's directory. The simulator's isolated Vercel configuration is `simulator/vercel.json`.
+
 Phase 0 is intended for controlled research use. Public exposure needs infrastructure rate limits for authentication and ingestion, a retention policy for sensitive records, database backup and restore procedures, and end-to-end testing with the intended Android gateway and phones. Keep access logs and error monitoring free of request bodies and share tokens.
 
 working member - Kehshav and Aryan

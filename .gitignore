@@ -46,6 +46,11 @@ ENV/
 # Local dependencies, runtime data and test output
 node_modules/
 .uv-cache/
+.vercel/
+simulator/frontend/.next/
+simulator/frontend/out/
+simulator/frontend/next-env.d.ts
+simulator/frontend/*.tsbuildinfo
 *.log
 *.sqlite
 *.sqlite3
