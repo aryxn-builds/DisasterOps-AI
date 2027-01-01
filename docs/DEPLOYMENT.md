@@ -16,7 +16,7 @@ Use one Vercel Hobby project with Services (Beta) and one Neon Free project for 
 
 ### Provision and migrate Neon
 
-1. Create a separate simulator database on Neon Free. Use a migration owner for schema changes. From an authorized admin connection, run `CREATE ROLE sim_runtime LOGIN;` to create the runtime login. Set its password via a secure database client, such as the interactive `\password sim_runtime` command in `psql`. This SQL-created role receives the explicit privileges granted below. Grant it database `CONNECT` if your project restricts it.
+1. Create a separate simulator database on Neon Free. Use a migration owner for schema changes. From an authorized admin connection, create `sim_runtime` with `LOGIN` and an initial temporary password. Rotate it immediately through Neon and use only the rotated password for the application. This SQL-created role receives the explicit privileges granted below. Grant it database `CONNECT` if your project restricts it. [Neon role management](https://neon.com/docs/manage/roles).
 2. Copy a **direct** connection string for the migration owner into the release shell as `MIGRATION_DATABASE_URL`. Keep it in that shell or the release secret manager. Install `requirements-hosted.txt` and apply the hosted migrations from the repository root.
 
    ```powershell
@@ -34,6 +34,7 @@ Import the repository from its root and use the Services configuration in [verce
 | --- | --- |
 | `DATABASE_URL` | Add the pooled Neon connection for `sim_runtime` as a server-side project variable. FastAPI reads it at startup. |
 | `SIM_INTERNAL_TOKEN` | Add a generated secret as a server-side project variable. Generate it with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. |
+| `SSL_CERT_FILE` | The verified Vercel deployment uses `/etc/pki/tls/certs/ca-bundle.crt` so libpq can find the runtime trust bundle. Keep certificate and hostname verification enabled. |
 | `SIM_API_INTERNAL_URL` | Vercel injects this from the `frontend` service's `app` binding at runtime. Leave it unset in project settings. |
 
 Scope project secrets to the intended deployment environments and keep them out of chat, Git and `NEXT_PUBLIC_*` variables. Remove any `SIM_API_URL` setting left over from the two-project configuration. The binding resolves at function runtime. The proxy allows only simulator routes, checks browser write origins and forwards the server bearer credential to FastAPI. FastAPI checks that credential on its data routes because internal calls bypass Vercel Deployment Protection. Hosted runs use fixture agents. [Vercel service bindings](https://vercel.com/docs/services/bindings).
@@ -58,7 +59,7 @@ vercel dev --local --listen 127.0.0.1:3000
    ```
 
 2. Repeat `--vercel-url` for generated deployment URLs and aliases. Then sign in as an approved reviewer. Check that `/healthz` returns the frontend's `404` and `/api/v1/sim/scenarios` loads. Save a synthetic variant, run all three strategies, reload in a fresh authorized browser and download a replay CSV. Check that the optimizer manifest identifies OR-Tools CP-SAT and that the agent manifest says `fixture`. Sign out and recheck the saved URL and browser-facing API.
-3. After an idle interval, measure the first authorized request and confirm already-saved comparisons are available. The application gives a retry message on upstream connection or authentication failures. If interrupted, a comparison is marked failed after its lease on the next check or start. An explicit new run uses a new idempotency key.
+3. After an idle interval, time the first authorized read and then a second read of the same saved comparison. A hosted read retries transient failures up to twice. If loading still fails, use **Retry loading** in Results. A comparison interrupted during execution is marked failed after its lease on the next check or start. An explicit new run uses a new idempotency key. Exercise contention and interruptions against disposable PostgreSQL.
 4. Verify the provider dashboards show only the intended free projects and review their usage. The runtime caps stored versions and comparisons to keep the demo bounded. Keep JSON/CSV copies and use the local runner for experiments and outages.
 
-The [benchmark report](BENCHMARK_REPORT.md) records local PostgreSQL and browser verification. Check Vercel reviewer sign-in, service routing and Neon endpoint connectivity on the deployed project. See [legacy operations](legacy/README.md) for the archived SOS app.
+The [benchmark report](BENCHMARK_REPORT.md) records local PostgreSQL and deployed browser verification. Validate normal sign-in with an approved reviewer account. For automated browser checks, capture HTTP status and paths without cookie values, authorization headers or raw client exception traces. See [legacy operations](legacy/README.md) for the archived SOS app.

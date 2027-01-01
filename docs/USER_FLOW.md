@@ -43,4 +43,4 @@ The workbench uses a white canvas, near-black text, blue actions and a small tea
 
 1. Open the approved Vercel project URL and sign in to an authorized Vercel account.
 2. Save a scenario version and start a comparison using the existing workbench. The hosted view stores versions and comparisons in the shared project library. The model runs in fixture mode and a busy or warming backend may require a retry.
-3. Open **Results** in a fresh authorized browser session to retrieve the saved comparison, replay it and export it. Use a fresh run for an interrupted comparison. Use local mode for larger experiments and quota outages. [Deployment](DEPLOYMENT.md).
+3. Open **Results** in a fresh authorized browser session to retrieve the saved comparison, replay it and export it. Use **Retry loading** if a saved result is temporarily unavailable. Start a new run when the saved comparison reports an interrupted execution. Use local mode for larger experiments and quota outages. [Deployment](DEPLOYMENT.md).

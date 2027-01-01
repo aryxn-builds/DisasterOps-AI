@@ -66,3 +66,4 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q tests/test_browser_runs.py tests/test_workbench_browser.py
       - run: npm --prefix frontend run build:hosted
+      - run: python -m pytest -q tests/test_hosted_workbench_browser.py

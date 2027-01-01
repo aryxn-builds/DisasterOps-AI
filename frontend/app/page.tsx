@@ -86,6 +86,8 @@ export default function Workbench() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [key, setKey] = useState(floodKey);
   const [selectedRun, setSelectedRun] = useState("");
+  const [comparisonLoadError, setComparisonLoadError] = useState<{ key: string; message: string }>();
+  const [comparisonReload, reloadComparison] = useState(0);
   const [replayPick, setReplayPick] = useState<{
     key: string;
     strategy?: Strategy;
@@ -142,7 +144,9 @@ export default function Workbench() {
       .catch(() => {
         if (active) {
           setCatalogueError(
-            "Could not load bundled scenarios from the local server.",
+            hosted
+              ? "Could not load bundled scenarios from the hosted simulator."
+              : "Could not load bundled scenarios from the local server.",
           );
           setLoading(false);
         }
@@ -153,21 +157,21 @@ export default function Workbench() {
   }, [loadCount]);
   useEffect(() => {
     let active = true;
-    Promise.all([readLocal("versions"), readLocal("history")])
-      .then(([saved, runs]) => {
-        if (active) {
-          setVersions(saved);
-          setHistory(runs);
-        }
-      })
-      .catch(() => {
-        if (active)
-          setStorageNotice(
-            hosted
-              ? "Hosted storage is unavailable. The backend may be waking up. Reload shortly."
-              : "Browser storage is unavailable. This session can still run and export simulations.",
-          );
-      })
+    const unavailable = () => {
+      if (active) setStorageNotice(hosted
+        ? "Some saved scenarios or results could not load. Refresh to try again."
+        : "Browser storage is unavailable. This session can still run and export simulations.");
+    };
+    void readLocal("versions").then((saved) => {
+      if (active) setVersions((current) => [
+        ...current, ...saved.filter((entry) => !current.some((item) => item.key === entry.key)),
+      ]);
+    }, unavailable);
+    void readLocal("history").then((runs) => {
+      if (active) setHistory((current) => [
+        ...current, ...runs.filter((entry) => !current.some((item) => item.key === entry.key)),
+      ]);
+    }, unavailable)
       .finally(() => {
         if (active) setHistoryLoading(false);
       });
@@ -212,18 +216,16 @@ export default function Workbench() {
       try {
         const record = await loadHostedComparison(pendingKey);
         if (cancelled) return;
+        setComparisonLoadError(undefined);
         if (record.status === "running") timer = setTimeout(load, 2500);
         else setHistory((entries) => entries.map((entry) => entry.key === pendingKey ? record : entry));
       } catch (problem) {
-        if (!cancelled) {
-          setHistory((entries) => entries.map((entry) => entry.key === pendingKey
-            ? { ...entry, status: "failed", error: errorDetail(problem) } : entry));
-        }
+        if (!cancelled) setComparisonLoadError({ key: pendingKey, message: errorDetail(problem) });
       }
     };
     void load();
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [pendingKey, view]);
+  }, [pendingKey, view, comparisonReload]);
   const replayEntry = history.find((item) => item.key === replayPick?.key);
   const replayRun =
     replayEntry?.status === "completed" ? replayEntry : undefined;
@@ -411,9 +413,9 @@ export default function Workbench() {
               </a>
             ))}
           </nav>
-          <span className="localLabel">
+          <span className="modeLabel">
             <i aria-hidden="true" />
-            Local simulator
+            {hosted ? "Hosted simulator" : "Local simulator"}
           </span>
         </div>
       </header>
@@ -734,6 +736,11 @@ export default function Workbench() {
             <ResultsView
               history={history}
               selected={selected}
+              loadError={comparisonLoadError && comparisonLoadError.key === pendingKey ? comparisonLoadError.message : undefined}
+              retryLoad={() => {
+                setComparisonLoadError(undefined);
+                reloadComparison((attempt) => attempt + 1);
+              }}
               choose={setSelectedRun}
               replay={(key, strategy) => {
                 setReplayPick({ key, strategy });

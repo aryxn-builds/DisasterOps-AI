@@ -70,6 +70,9 @@ def test_scenarios_run_replay_results_and_export_survive_reload(workbench, chrom
         playwright.expect(
             page.get_by_role("heading", name="Scenarios", exact=True)
         ).to_be_visible()
+        playwright.expect(
+            page.get_by_text("Local simulator", exact=True)
+        ).to_be_visible()
         page.get_by_role("link", name="Open run").click()
         page.get_by_role("button", name="Compare strategies").click()
         playwright.expect(
@@ -102,6 +105,13 @@ def test_scenarios_run_replay_results_and_export_survive_reload(workbench, chrom
         page.set_viewport_size({"width": 320, "height": 900})
         playwright.expect(result).to_be_visible()
         assert result.evaluate("table => table.scrollWidth > table.clientWidth")
+        chart = page.get_by_role(
+            "img", name="Percentage of eligible demand", exact=False
+        )
+        assert chart.evaluate("""canvas => {
+            canvas.style.width = '900px';
+            return canvas.getBoundingClientRect().width <= canvas.parentElement.clientWidth;
+        }""")
         assert page.evaluate(
             "document.documentElement.scrollWidth <= window.innerWidth"
         )

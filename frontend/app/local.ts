@@ -14,37 +14,56 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly issues: Issue[] = [],
+    readonly status?: number,
   ) {
     super(message);
   }
 }
 
-export async function request<T>(path: string, raw?: string, idempotencyKey?: string): Promise<T> {
-  const response = await fetch(
-    `${api}${path}`,
-    raw === undefined
-      ? undefined
-      : {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
-          },
-          body: raw,
-        },
-  );
+async function requestOnce<T>(path: string, raw?: string, idempotencyKey?: string): Promise<T> {
+  const options: RequestInit = {};
+  if (raw !== undefined) {
+    options.method = "POST";
+    options.headers = {
+      "Content-Type": "application/json",
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+    };
+    options.body = raw;
+  } else if (hosted) {
+    options.signal = AbortSignal.timeout(15_000);
+  }
+  const response = await fetch(`${api}${path}`, options);
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const detail = body?.detail;
     if (Array.isArray(detail))
-      throw new ApiError("Review the validation issues below.", detail);
+      throw new ApiError("Review the validation issues below.", detail, response.status);
     throw new ApiError(
       typeof detail === "string"
         ? detail
         : `Request failed (${response.status}).`,
+      [],
+      response.status,
     );
   }
   return response.json();
+}
+
+export async function request<T>(path: string, raw?: string, idempotencyKey?: string): Promise<T> {
+  if (!hosted || raw !== undefined) return requestOnce<T>(path, raw, idempotencyKey);
+
+  for (const delay of [400, 1_000]) {
+    try {
+      return await requestOnce<T>(path);
+    } catch (error) {
+      const temporary = error instanceof TypeError
+        || (error instanceof DOMException && error.name === "TimeoutError")
+        || (error instanceof ApiError && [502, 503, 504].includes(error.status ?? 0));
+      if (!temporary) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return requestOnce<T>(path);
 }
 
 function openDatabase(): Promise<IDBDatabase> {

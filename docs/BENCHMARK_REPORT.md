@@ -1,5 +1,13 @@
 # Simulator benchmark report
 
+## Phase 5 and 6 release recheck
+
+The pre-merge suite passed **118 tests** with disposable PostgreSQL, including both Chromium build modes, concurrent comparison claims, expired run recovery, transient read failures and saved comparison retry. Both Next.js profiles built and TypeScript, Ruff, compilation and dependency checks passed.
+
+Two fresh offline benchmark runs each completed 40 cases, 160 strategy runs and 160 paired comparisons, with zero provider calls and zero assignment-audit findings. All **766 files** matched byte for byte. The local `qwen2.5:3b` arm on combined Flood, seed 42, accepted six stages and served 29 of 37 units. Replay reproduced 15 recorded decisions and made zero model calls with the configured model endpoint unreachable.
+
+On the hosting deployment, signed-out requests were redirected to Vercel Authentication. An authorized Chromium session saved a Flood variant with a timed edit and six observations, ran all three strategies and reopened the comparison after a reload and in a new session. The selected strategy CSV contained 20 rows, the combined CSV contained 60, and the JSON exports matched the saved output. The hosted agent used fixtures and made zero live model calls. The comparison and restricted runtime privileges were confirmed in Neon.
+
 ## Vercel Services verification
 
 Both Next.js profiles built successfully and TypeScript passed. The full local suite passed **117 tests** with three dependency deprecation warnings, including Chromium and the service topology regression. Ruff, Python compilation and dependency consistency checks passed.

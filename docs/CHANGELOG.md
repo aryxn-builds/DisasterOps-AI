@@ -15,6 +15,7 @@
 - Addressed the pre-Phase 6 audit. The editor validates inherited evidence and saves pending timed changes, including team availability. The research audit checks contact and completion timestamps. Ollama uses a compact bounded reply, and saved agent decisions can be replayed offline.
 - Added the Phase 6 private Vercel hosting profile for Next.js and FastAPI, including an internal API credential and Neon migrations with bounded comparison storage and recovery.
 - Configured one Vercel project with two services. Next.js serves browser requests and uses a runtime binding to reach internal FastAPI.
+- Labeled the hosted workbench, kept the Results chart inside its panel during resize, and added bounded hosted read retries. Results can retry a saved comparison while retaining its recorded status.
 - Consolidated project Markdown under `docs/`. The root README and agent instructions remain as entry points.
 - Reorganized the active handover around simulator requirements, workflow, technical architecture, AI design, schema, security, evidence and phase gates.
 

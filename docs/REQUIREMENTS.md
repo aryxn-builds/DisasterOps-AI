@@ -10,6 +10,6 @@
 | SIM-006 | Use three coordinated, typed advisory stages. | 3 · implemented | Fixture and mock-provider runs verify bounded advice, shared feasibility, invalid evidence handling and traced fallback. Live providers require explicit configuration. |
 | SIM-007 | Provide a clean local Scenarios, Run and Results workflow. | 4 · implemented | Chromium verifies scenario import, variant editing, comparison, replay, history, downloads and responsive keyboard navigation. |
 | SIM-008 | Produce paired, reproducible research reports. | 5 · implemented | Freeze inputs, seeds, versions and cohorts. Export incident outcomes, paired metrics, decision traces, failures, limitations and a reproducible report. |
-| SIM-009 | Offer optional free-tier private hosting. | 6 · implemented locally | Proxy and backend checks, persistence, crash recovery and local fallback pass locally. Vercel Authentication, live cold start and quota checks require deployed projects. |
+| SIM-009 | Offer optional free-tier private hosting. | 6 · implemented | The hosting deployment passed signed-out denial, authorized browser comparison, persistence, replay and downloads. The local suite exercises run contention and expired job recovery. Measure first-request latency after idle during release verification. |
 
 The project scope is simulation and comparative research. Use synthetic data, prohibit real dispatch and keep simulator feasibility independent of model advice. See [Guardrails](GUARDRAILS.md).

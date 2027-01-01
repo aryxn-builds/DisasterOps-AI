@@ -18,6 +18,8 @@
 
 Enable Vercel All Deployments Authentication on the project before sharing an alias. The frontend server route checks same-origin writes and forwards only allowed simulator requests through the internal service binding. Internal binding calls bypass Vercel Deployment Protection. FastAPI verifies `SIM_INTERNAL_TOKEN` in constant time on data routes. Hosted results use private no-store caching. The pooled Neon connection requires certificate and hostname verification and channel binding. Run migrations with the separate owner and grant the runtime only table and column privileges listed in the release SQL. [Deployment and verification](DEPLOYMENT.md).
 
+For hosted checks, record route, status and a short error class. Suppress request headers, cookies and raw exception traces from automation output. If an automation credential appears in a trace, revoke that credential and verify that the deployment denies it. Verify normal browser sign-in separately. [Vercel automation access](https://vercel.com/docs/deployment-protection/automated-agent-access).
+
 Send only synthetic, allowlisted fields to permitted providers. Keep hosted model use disabled by default. Require bounded timeouts and spend-safe settings before enabling a provider. Record effective model and fallback without secrets or raw private input.
 
 Fixture validation is not a hosted threat assessment. [Bug and technical report](BUG_AND_TECHNICAL_REPORT.md) tracks remaining checks. [Historical SOS security](legacy/README.md) describes the separate prototype.

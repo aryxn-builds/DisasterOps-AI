@@ -202,7 +202,7 @@ nav a[aria-current]::after {
   height: 2px;
   background: var(--blue);
 }
-.localLabel {
+.modeLabel {
   justify-self: end;
   color: var(--secondary);
   font-size: 12px;
@@ -211,7 +211,7 @@ nav a[aria-current]::after {
   gap: 7px;
   white-space: nowrap;
 }
-.localLabel i {
+.modeLabel i {
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -734,6 +734,10 @@ time {
   position: relative;
   height: 148px;
   margin-bottom: 12px;
+  overflow: hidden;
+}
+.chart canvas {
+  max-width: 100%;
 }
 .tableScroll,
 .traceList {
@@ -845,7 +849,7 @@ th {
   .brand {
     margin-top: 4px;
   }
-  .localLabel {
+  .modeLabel {
     grid-column: 2;
     grid-row: 1;
   }
