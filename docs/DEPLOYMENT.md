@@ -68,7 +68,11 @@ The [benchmark report](BENCHMARK_REPORT.md) records local PostgreSQL and deploye
 
 Keep Vercel Deployment Protection on while testing the replacement. Use an isolated Neon branch for the preview and point its preview database and auth variables at that branch. Apply the migration below first on that branch. All local simulator workflows still run with the standard static build.
 
-The Phase 7 merge keeps automatic Vercel deployments from `main` paused in [vercel.json](../vercel.json). Remove the `main` deployment rule during the production cutover after the protected preview passes and the production database and auth variables are ready.
+Phase 7 is live on [the production app](https://disaster-ops-ai.vercel.app/). Production tracks `main`, and [vercel.json](../vercel.json) pauses automatic builds from that branch. Stage each release as a production-target deployment, verify it on the protected deployment URL, then promote it to the production domain. [Vercel deployment promotion](https://vercel.com/docs/deployments/promoting-a-deployment).
+
+The cutover applied `0002_private_workspaces` and verified that the runtime role cannot access the archived shared data. Production browser checks covered Gmail verification and password reset, scenario save, comparison, Results and PDF, CSV and JSON exports. Two verified accounts could open their own scenarios, comparisons and exports and received `404` for the other account's data. The production landing and account pages are public, the workbench requires a verified account, and Vercel Authentication protects preview and generated deployment URLs.
+
+The sign-in follow-up verified the unverified-account prompt and the resend form on production. A newly delivered Gmail link verified the test account, which then signed in and loaded the workbench. [Verification evidence](BENCHMARK_REPORT.md#phase-7-account-and-report-verification).
 
 ### Set up Neon Auth and Gmail SMTP
 

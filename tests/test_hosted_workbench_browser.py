@@ -30,11 +30,11 @@ ACCOUNTS = {
         "id": f"test_{name}",
         "name": name,
         "email": f"{name}@example.test",
-        "emailVerified": name != "unverified",
+        "emailVerified": name not in {"unverified", "pending"},
         "createdAt": "2026-01-01T00:00:00.000Z",
         "updatedAt": "2026-01-01T00:00:00.000Z",
     }
-    for name in ("first", "second", "unverified")
+    for name in ("first", "second", "unverified", "pending")
 }
 
 
@@ -88,6 +88,12 @@ def local_services(database):
                 name = fields.get("email", "").split("@")[0]
                 if name not in passwords or fields.get("password") != passwords[name]:
                     self.respond({"message": "Invalid credentials"}, 401)
+                    return
+                if name == "pending":
+                    self.respond(
+                        {"code": "EMAIL_NOT_VERIFIED", "message": "Email not verified"},
+                        403,
+                    )
                     return
                 token = uuid4().hex
                 sessions[token] = name
@@ -278,6 +284,37 @@ def test_hosted_results_recover_from_temporary_storage_failures(hosted_workbench
         ).to_be_visible()
         assert counts[("GET", f"{PREFIX}/comparisons/{key}")] == 4
         assert {method for method, _ in counts} == {"GET"}
+
+
+def test_hosted_sign_in_offers_resend_when_email_is_unverified(
+    hosted_workbench, local_services
+):
+    origin = hosted_workbench
+    _, auth_events = local_services
+    with playwright.sync_playwright() as driver, driver.chromium.launch() as browser:
+        page = browser.new_page()
+        with page.expect_response("**/api/auth/sign-in/email") as rejected:
+            sign_in(page, origin, "pending")
+        assert rejected.value.status == 403
+        assert rejected.value.json()["code"] == "EMAIL_NOT_VERIFIED"
+        alert = page.locator("form").get_by_role("alert")
+        playwright.expect(alert).to_contain_text("Verify your email")
+        resend = alert.get_by_role("link", name="Resend verification link")
+        playwright.expect(resend).to_be_visible()
+        assert browser_get(page, f"{PREFIX}/versions")["status"] == 401
+
+        page.get_by_label("Password", exact=True).fill("incorrect-password")
+        page.get_by_role("button", name="Sign in").click()
+        playwright.expect(alert).to_contain_text("Check your email and password")
+        playwright.expect(resend).to_have_count(0)
+
+        sign_in(page, origin, "pending")
+        resend.click()
+        page.wait_for_url("**/auth/verify-email")
+        page.get_by_label("Email").fill(ACCOUNTS["pending"]["email"])
+        page.get_by_role("button", name="Resend verification").click()
+        playwright.expect(page.get_by_role("status")).to_contain_text("new link")
+        assert auth_events["/send-verification-email"] == 1
 
 
 def test_hosted_account_flow_saves_runs_exports_and_isolates_users(

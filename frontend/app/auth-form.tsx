@@ -13,10 +13,13 @@ export const actions = {
 } as const;
 export type AuthAction = keyof typeof actions;
 
+type SignInResponse = { code?: unknown; user?: { emailVerified?: unknown } };
+
 export function AuthForm({ action, token, passwordReset }: { action: AuthAction; token?: string; passwordReset?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const { title, detail } = actions[action];
   const signup = action === "sign-up";
   const signin = action === "sign-in";
@@ -37,15 +40,24 @@ export function AuthForm({ action, token, passwordReset }: { action: AuthAction;
     setBusy(true);
     setError("");
     setNotice("");
+    setVerificationRequired(false);
     try {
       if (signin) {
-        const { data, error } = await authClient.signIn.email({ email, password });
-        if (error?.code === "EMAIL_NOT_VERIFIED" || (data?.user && !data.user.emailVerified)) {
-          setError("Verify your email first. You can request another verification link below.");
-        } else if (error || !data?.user) {
-          setError((error?.status ?? 0) >= 500 ? "Account service temporarily unavailable." : "Sign-in failed. Check your email and password.");
-        } else {
+        const response = await fetch("/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const result: SignInResponse | null = await response.json().catch(() => null);
+        if (response.ok && result?.user?.emailVerified === true) {
           window.location.assign("/workbench");
+        } else if (
+          (response.status === 403 && result?.code === "EMAIL_NOT_VERIFIED") ||
+          (response.ok && result?.user?.emailVerified === false)
+        ) {
+          setVerificationRequired(true);
+        } else {
+          setError(response.status >= 500 ? "Account service temporarily unavailable." : "Sign-in failed. Check your email and password.");
         }
       } else if (signup) {
         const { error } = await authClient.signUp.email({
@@ -103,13 +115,18 @@ export function AuthForm({ action, token, passwordReset }: { action: AuthAction;
             <button className="primary" type="submit" disabled={busy}>{busy ? "Please wait…" : title}</button>
             {notice && <p role="status">{notice}</p>}
             {error && <p className="accountError" role="alert">{error}</p>}
+            {verificationRequired && (
+              <p className="accountError" role="alert">
+                Verify your email before signing in. <a href="/auth/verify-email">Resend verification link</a>
+              </p>
+            )}
           </form>
         )}
         <nav className="accountLinks" aria-label="Account options">
           {signin ? <>
             <a href="/auth/sign-up">Create an account</a>
             <a href="/auth/forgot-password">Forgot password?</a>
-            <a href="/auth/verify-email">Resend verification</a>
+            {!verificationRequired && <a href="/auth/verify-email">Resend verification</a>}
           </> : <a href="/auth/sign-in">Back to sign in</a>}
         </nav>
       </section>

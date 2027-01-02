@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Added hosted self-service accounts, email verification and recovery, account-owned simulator data, a public workflow guide and comparison PDF exports. Added a migration that preserves the old shared library and comparison history in a private archive.
+- Fixed hosted sign-in to show an inline verification prompt and resend link when Neon Auth returns `403 EMAIL_NOT_VERIFIED`.
 
 - Made the local-first research simulator the default application. Archived the complete legacy SOS worktree in Git and removed its runtime, migrations and dependencies from the simulator baseline.
 - Implemented Phase 0 scenario v1, offline CLI, prototype workbench, bounded HTTP validation and the bundled Flood v1 scenario.

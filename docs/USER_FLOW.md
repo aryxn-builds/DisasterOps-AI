@@ -47,7 +47,7 @@ The workbench uses a white canvas, near-black text, blue actions and a small tea
 
 ## Phase 7 hosted workflow
 
-1. Open the homepage and read the workflow. Choose **Create an account**, then open the verification email and sign in. **Forgot password?** sends a recovery link to a registered email address.
+1. Open the homepage and read the workflow. Choose **Create an account**, then open the verification email and sign in. If sign-in says **Verify your email**, choose **Resend verification link** and enter your account email. **Forgot password?** sends a recovery link to a registered email address.
 2. Open **Quick start guide** in your workbench. Select Flood v1 in **Scenarios**. Clone it to edit roads, teams or timed events. Saved versions and run history start empty for each account.
 3. In **Run**, choose strategies and select **Run simulation**. In **Results**, compare coverage and response times and explore individual outcomes and replay.
 4. Choose **Download comparison PDF** for the printable comparison with charts, outcome notes and interpretation. JSON and CSV remain available. Use **Sign out** on a shared device.
